@@ -28,7 +28,13 @@ import {
 import { type EnvironmentId, type EnvironmentMachineKind } from "@t3tools/contracts";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
-import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  canSnooze,
+  localSnoozeDate,
+  snoozeDrillDownMenu,
+  type SnoozeMenuNode,
+  type SnoozePreset,
+} from "@t3tools/client-runtime/state/thread-settled";
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
@@ -1171,6 +1177,20 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           },
           m,
         );
+  // The drill-down only changes with the date, so it rebuilds daily, not with the presets' minute.
+  const snoozeMenuDay =
+    swipeActions.secondary === "snooze"
+      ? localSnoozeDate(new Date(props.snoozePresetMinute || snoozeGateNow))
+      : null;
+  const snoozeDrillDownActions = useMemo<MenuAction[]>(() => {
+    if (snoozeMenuDay === null) return [];
+    const toAction = (node: SnoozeMenuNode): MenuAction => ({
+      id: `snooze:${node.id}`,
+      title: node.label,
+      ...(node.children ? { subactions: node.children.map(toAction) } : {}),
+    });
+    return snoozeDrillDownMenu(new Date(`${snoozeMenuDay}T00:00:00`), undefined, m).map(toAction);
+  }, [m, snoozeMenuDay]);
   const snoozePresetActions = useMemo<MenuAction[]>(
     () => [
       ...snoozePresets.map((preset) => ({
@@ -1178,9 +1198,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         title: preset.label,
         subtitle: preset.whenLabel,
       })),
+      ...snoozeDrillDownActions,
       { id: "snooze:custom", title: gt({ context: "custom snooze time" })`Custom…` },
     ],
-    [gt, snoozePresets],
+    [gt, snoozePresets, snoozeDrillDownActions],
   );
   const reorderMenuItems = useMemo<MenuAction[]>(
     () =>
