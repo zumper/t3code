@@ -289,12 +289,10 @@ import {
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
 import {
-  getPinnedProviderSkills,
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
 } from "@t3tools/client-runtime/providerSkills";
-import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
-import { ComposerControl } from "./ComposerControl";
+import { ComposerPinnedSkills } from "./ComposerPinnedSkills";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { Kbd } from "../ui/kbd";
 import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
@@ -1112,7 +1110,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const selectedProviderSkills = selectedProviderStatus
     ? resolveProviderSkillsForCwd(selectedProviderStatus, gitCwd)
     : NO_PROVIDER_SKILLS;
-  const pinnedSkills = getPinnedProviderSkills(selectedProviderSkills, settings.pinnedSkills);
   const selectedProviderSlashCommands = selectedProviderStatus
     ? resolveProviderSlashCommandsForCwd(selectedProviderStatus, gitCwd)
     : NO_PROVIDER_SLASH_COMMANDS;
@@ -2595,8 +2592,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     );
   };
   const handleSubmitMessageStable = useStableCallback(handleSubmitMessage);
-  const sendPinnedSkill = (skillName: string) => {
+  const sendPinnedSkill = (skillName: string, requiresArgument: boolean) => {
     const draft = promptRef.current.trim();
+    if (!draft && requiresArgument) {
+      // Sending without the argument would fail, so leave the skill in the composer to finish.
+      const nextPrompt = `$${skillName} `;
+      promptRef.current = nextPrompt;
+      setPrompt(nextPrompt);
+      window.requestAnimationFrame(() => composerEditorRef.current?.focusAtEnd());
+      return;
+    }
     const nextPrompt = draft ? `$${skillName} ${draft}` : `$${skillName}`;
     promptRef.current = nextPrompt;
     setPrompt(nextPrompt);
@@ -4381,27 +4386,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 {composerAttachButton && !dictationTakesFooter ? (
                   <div className="me-2">{composerAttachButton}</div>
                 ) : null}
-                {pinnedSkills.length > 0 && !dictationTakesFooter ? (
-                  <div className="me-2 flex shrink-0 items-center gap-0.5">
-                    {pinnedSkills.map((skill) => (
-                      <ComposerControl
-                        key={skill.name}
-                        disabled={
-                          !canOperateThread ||
-                          isSendBusy ||
-                          activePendingProgress !== null ||
-                          submissionBlocked
-                        }
-                        title={`Send $${skill.name}`}
-                        onPointerDown={(event) => event.preventDefault()}
-                        onClick={() => sendPinnedSkill(skill.name)}
-                      >
-                        <span data-composer-control-label>
-                          {formatProviderSkillDisplayName(skill)}
-                        </span>
-                      </ComposerControl>
-                    ))}
-                  </div>
+                {!dictationTakesFooter ? (
+                  <ComposerPinnedSkills
+                    skills={selectedProviderSkills}
+                    slashCommands={selectedProviderSlashCommands}
+                    pinnedSkillNames={settings.pinnedSkills}
+                    disabled={
+                      !canOperateThread ||
+                      isSendBusy ||
+                      activePendingProgress !== null ||
+                      submissionBlocked
+                    }
+                    onRunSkill={sendPinnedSkill}
+                  />
                 ) : null}
                 <div
                   data-chat-composer-actions="right"
