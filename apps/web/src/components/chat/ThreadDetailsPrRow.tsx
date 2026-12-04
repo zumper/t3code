@@ -38,11 +38,14 @@ import {
   classifyPullRequestChecks,
   describePullRequestChecks,
   isPullRequestConflicting,
+  pullRequestReviewerEntries,
   resolvePullRequestMergeMethod,
   allowedPullRequestMergeMethods,
   resolveThreadPanelPullRequestAction,
 } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestChecksPopover } from "../pullRequest/PullRequestChecksPopover";
+import { PullRequestReviewerAvatars } from "../pullRequest/PullRequestReviewerAvatars";
+import { PullRequestReviewerPicker } from "../pullRequest/PullRequestReviewerPicker";
 import {
   pullRequestChecksState,
   PullRequestCheckStatusIcon,
@@ -150,6 +153,12 @@ export function ThreadDetailsPrRow({
   ).changeRequest;
   const term = changeRequestTermKind(terminology);
   const open = reference !== null && (detail?.state ?? pr?.state) === "open";
+  // Verdicts live in the activity the pull request panel reads, so opening it later is instant.
+  const activityAtom =
+    reference !== null && detail?.state === "open"
+      ? pullRequestEnvironment.activity({ environmentId, input: reference })
+      : null;
+  const activity = useEnvironmentQuerySelector(activityAtom, selectEnvironmentQueryData);
   const refreshKey = `${environmentId}:${project?.id}:${reference?.host}:${reference?.repository}:${number}`;
   useLiveRefresh(
     () => {
@@ -569,10 +578,26 @@ export function ThreadDetailsPrRow({
   );
 
   const showChecks = detail !== null && checksRollup !== null && !conflicting && !detail.isDraft;
+  const reviewerEntries =
+    activityAtom === null || detail === null
+      ? []
+      : pullRequestReviewerEntries(
+          activity?.reviewers ?? detail.reviewers,
+          activity?.comments ?? [],
+          activity?.commits ?? [],
+        );
+  // Azure DevOps accepts reviewers but cannot list candidates.
+  const canPickReviewers =
+    reference !== null &&
+    activityAtom !== null &&
+    detail !== null &&
+    detail.capabilities.reviewers.request &&
+    detail.capabilities.reviewers.listCandidates;
+  const showReviewers = reviewerEntries.length > 0 || canPickReviewers;
 
   return (
     <>
-      {detail !== null && (showChecks || trailingAction !== null || watching) ? (
+      {detail !== null && (showChecks || showReviewers || trailingAction !== null || watching) ? (
         <div className="pb-1.5">
           {openRow(detail.title, "row", true)}
           <div className="flex h-5 min-w-0 items-center gap-0.5 ps-9 pe-2.5 text-xs text-muted-foreground">
@@ -588,6 +613,17 @@ export function ThreadDetailsPrRow({
               />
             ) : null}
             {watchControl("icon")}
+            {reviewerEntries.length > 0 ? (
+              <PullRequestReviewerAvatars entries={reviewerEntries} className="ms-1 me-0.5" />
+            ) : null}
+            {canPickReviewers ? (
+              <PullRequestReviewerPicker
+                searchable={detail.capabilities.reviewers.searchCandidates === true}
+                environmentId={environmentId}
+                reference={reference}
+                allowed={detail.viewerPermissions.requestReviewers}
+              />
+            ) : null}
             <span className="flex-1" />
             {trailingAction ? (
               <SharedTooltipTrigger
