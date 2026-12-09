@@ -180,6 +180,7 @@ const Context = Schema.Struct({
   instruction: Schema.String,
   transcript: Schema.String,
   permalink: Schema.String,
+  people: Schema.Array(Schema.Struct({ name: Schema.String, id: Schema.String })),
 });
 
 const Started = Schema.Struct({ threadId: Schema.String });
@@ -222,7 +223,7 @@ const Saved = Schema.Struct({ bot: Schema.String, owner: Schema.String });
 export default workflow(
   "slack-bot",
   {
-    version: 3,
+    version: 4,
     payload: WebhookRequest,
     concurrency: 3,
     asks: { "slack-request": "Slack request", "slack-reply": "Slack reply" },
@@ -371,6 +372,15 @@ export default workflow(
             .trim(),
           transcript,
           permalink: (link as any).permalink ?? "",
+          // Everyone in the thread but the bot (the mention that starts the tag), so the agent can
+          // tag them by id.
+          people: Object.entries(names)
+            .filter(
+              ([id]) =>
+                id !== body.authorizations?.[0]?.user_id &&
+                id !== /^\s*<@([A-Z0-9]+)/.exec(event.text ?? "")?.[1],
+            )
+            .map(([id, name]) => ({ name, id })),
         };
       }),
     );
@@ -416,6 +426,11 @@ export default workflow(
       "- Edit: take the owner's changes, show the new reply, and ask again.",
       `- Skip: run \`${slackCommand("done")}\`, which marks the request done without posting.`,
       `If you can't do the work, run \`${slackCommand("failed")}\` and say why.`,
+      "To tag someone so Slack notifies them, write `<@ID>` with their member id; a plain @Name is only text. Write the draft you show the owner the same way, so what they approve is what gets posted.",
+      ...(context.people.length > 0
+        ? [`People in the Slack thread: ${context.people.map((person) => `${person.name} <@${person.id}>`).join(", ")}.`]
+        : []),
+      `For anyone else, look the id up with \`${slackCommand("who")} <name>\`.`,
       "That command is the only way to reach Slack. Post only after the owner says Post, or gives you text to post, in this thread; never on your own.",
       "",
       "## The Slack thread",

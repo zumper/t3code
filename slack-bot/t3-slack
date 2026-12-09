@@ -8,6 +8,7 @@
 #   t3-slack <channel> <thread_ts> <message_ts> decline  ⏳ becomes 🚫.
 #   t3-slack <channel> <thread_ts> <message_ts> start    Takes ⏳ off.
 #   t3-slack <channel> <thread_ts> <message_ts> failed   👀 becomes ❌.
+#   t3-slack <channel> <thread_ts> <message_ts> who <name>  Member ids to tag someone as <@ID>.
 set -euo pipefail
 
 CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/config.json"
@@ -15,7 +16,8 @@ die() {
   printf 't3-slack: %s\n' "$*" >&2
   exit 1
 }
-[[ $# -eq 4 ]] || die "usage: t3-slack <channel> <thread_ts> <message_ts> post|done|decline|start|failed"
+[[ $# -eq 4 || ($# -eq 5 && "$4" == who) ]] ||
+  die "usage: t3-slack <channel> <thread_ts> <message_ts> post|done|decline|start|failed|who <name>"
 channel="$1" thread="$2" message="$3"
 token="$(jq -r '.botToken // ""' "$CONFIG")"
 base="$(jq -r '.apiBase // "https://slack.com/api"' "$CONFIG")"
@@ -29,23 +31,31 @@ call() {
   for arg in "$@"; do args+=(--data-urlencode "$arg"); done
   answer="$(curl -s --max-time 20 -K - ${args[@]+"${args[@]}"} "$base/$method" \
     <<<"header = \"Authorization: Bearer $token\"")"
-  [[ "$(jq -r .ok <<<"$answer" 2>/dev/null)" == true ]] && return 0
+  if [[ "$(jq -r .ok <<<"$answer" 2>/dev/null)" == true ]]; then
+    printf '%s\n' "$answer"
+    return 0
+  fi
   error="$(jq -r '.error // "no answer"' <<<"$answer" 2>/dev/null || echo "no answer")"
   # A reaction already there, or already gone, is what was wanted.
   [[ "$error" == already_reacted || "$error" == no_reaction ]] && return 0
   die "Slack $method failed: $error"
 }
-react() { call reactions.add "channel=$channel" "timestamp=$message" "name=$1"; }
-unreact() { call reactions.remove "channel=$channel" "timestamp=$message" "name=$1"; }
+react() { call reactions.add "channel=$channel" "timestamp=$message" "name=$1" >/dev/null; }
+unreact() { call reactions.remove "channel=$channel" "timestamp=$message" "name=$1" >/dev/null; }
 
 case "$4" in
   post)
     text="$(cat)"
     [[ -n "${text//[[:space:]]/}" ]] || die "Nothing to post: pass the reply on stdin."
-    call chat.postMessage "channel=$channel" "thread_ts=$thread" "text=$text"
+    call chat.postMessage "channel=$channel" "thread_ts=$thread" "text=$text" >/dev/null
     unreact eyes
     react white_check_mark
     echo "Posted in the Slack thread."
+    # Only <@ID> notifies anyone; an @Name left in the text is plain text in Slack.
+    plain="$(sed -E 's/<[^>]*>//g' <<<"$text" | grep -oE '(^|[^[:alnum:]_<])@[[:alpha:]][[:alnum:]._-]*' |
+      sed -E 's/^[^@]*//' | sort -u | paste -sd ' ' - || true)"
+    [[ -z "$plain" ]] ||
+      echo "Note: $plain was posted as plain text and notified no one. Tag people as <@ID>; see who."
     ;;
   done)
     unreact eyes
@@ -67,5 +77,25 @@ case "$4" in
     react x
     echo "Marked failed in Slack."
     ;;
-  *) die "Unknown action $4: use post, done, decline, start or failed." ;;
+  who)
+    # Pages through the workspace's people and prints those whose names contain the search.
+    cursor=""
+    found=0
+    while :; do
+      page="$(call users.list limit=200 ${cursor:+"cursor=$cursor"})"
+      matches="$(jq -r --arg q "$5" '(.members // [])[]
+        | select(.deleted != true and .is_bot != true)
+        | select([.name, .real_name, .profile.display_name, .profile.real_name]
+          | map(select(. != null) | ascii_downcase) | any(contains($q | ascii_downcase)))
+        | "\(.profile.real_name // .real_name // .name) <@\(.id)>"' <<<"$page")"
+      if [[ -n "$matches" ]]; then
+        printf '%s\n' "$matches"
+        found=1
+      fi
+      cursor="$(jq -r '.response_metadata.next_cursor // ""' <<<"$page")"
+      [[ -n "$cursor" ]] || break
+    done
+    [[ "$found" == 1 ]] || die "No one in Slack matches $5."
+    ;;
+  *) die "Unknown action $4: use post, done, decline, start, failed or who." ;;
 esac
