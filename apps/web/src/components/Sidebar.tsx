@@ -270,6 +270,7 @@ import { SidebarPointerSensor } from "./Sidebar.pointer";
 import { createSidebarListMotion } from "./Sidebar.motion";
 import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "./Sidebar.snooze";
+import { resolveSnoozeDrillDown, snoozeDrillDownItems } from "./snoozeDrillDown.logic";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
   resolveSidebarRouteReveal,
@@ -3151,7 +3152,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (isLatestPendingTriage(threadRef, "snooze")) {
       return { status: "skipped" } as const;
     }
-    const navigateAfterSnooze = planForwardNavigation(threadKey, opts.coSnoozingKeys);
+    // An open thread that is already snoozed was opened on purpose, so changing its time stays on it.
+    const navigateAfterSnooze = snoozedThreadKeysRef.current.has(threadKey)
+      ? null
+      : planForwardNavigation(threadKey, opts.coSnoozingKeys);
     if (navigateAfterSnooze) departRouteThread(threadKey);
     const result = await snoozeThread(threadRef, preset.snoozedUntil);
     if (result._tag === "Failure") {
@@ -3320,10 +3324,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           detail: preset.whenLabel,
                           disabled: !canOperateThreads(selectedThreads, true),
                         })),
+                        ...snoozeDrillDownItems(
+                          resolveSnoozeDrillDown(menuOpenedAt, timestampFormat, messages),
+                          snoozePresets.length > 0,
+                        ),
                         {
                           id: "snooze:custom",
                           label: gt`Custom…`,
-                          separatorBefore: snoozePresets.length > 0,
+                          separatorBefore: true,
                           disabled: !canOperateThreads(selectedThreads, true),
                         },
                       ],
@@ -3695,6 +3703,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   titleRegeneration: configLoaded,
                 },
                 snoozePresets,
+                snoozeMenu: resolveSnoozeDrillDown(new Date(), timestampFormat, messages),
                 confirmsDelete: confirmThreadDelete,
               },
               messages,

@@ -5,7 +5,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { getThreadListOrderedSection } from "@t3tools/client-runtime/state/thread-list";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
-import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
+import { canSnooze, effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
@@ -548,7 +548,13 @@ export function useThreadListActions(): {
       ThreadUndo.invalidate("pin", key);
       ThreadUndo.invalidate("settle", key);
       const claim = ThreadUndo.begin("snooze", key);
-      const result = await withThreadDismissal(
+      // A row that is already snoozed stays in its section, so it must not collapse.
+      const dismissRow: typeof withThreadDismissal = effectiveSnoozed(thread, {
+        now: new Date().toISOString(),
+      })
+        ? (_key, action) => action()
+        : withThreadDismissal;
+      const result = await dismissRow(
         key,
         () =>
           snoozeMutation({

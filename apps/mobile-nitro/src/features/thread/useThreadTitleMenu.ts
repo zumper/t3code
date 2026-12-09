@@ -49,7 +49,11 @@ export function useThreadTitleMenu(
           ? m(msg({ context: "verb, thread action" })`Un-settle`)
           : settle.title,
   };
-  const snooze = { id: "snooze", title: m(msg("Snooze until")) };
+  const snoozed = menu.primary === "unsnoozeThread";
+  const snooze = {
+    id: "snooze",
+    title: snoozed ? m(msg("Change snooze")) : m(msg("Snooze until")),
+  };
   const items = [
     pin,
     ...(menu.snooze ? [snooze] : []),
@@ -86,7 +90,7 @@ export function useThreadTitleMenu(
         environmentThreadShells.threadShellAtom({ environmentId, threadId: thread.id }),
       );
       const live = current && threadTitleActions(current, new Date().toISOString());
-      if (!current || !live || live.primary === "unsnoozeThread") {
+      if (!current || !live || (live.primary === "unsnoozeThread" && !snoozed)) {
         alert(m(msg("Could not snooze thread")), m(msg("This action is unavailable.")));
         return;
       }

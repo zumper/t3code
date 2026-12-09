@@ -213,6 +213,7 @@ vi.mock("../../state/threads", () => ({
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { composerDraftsAtom } from "../../state/use-composer-drafts";
+import { registerThreadDismissal } from "./thread-dismissal";
 import { dismissThreadUndoNotice, readThreadUndoNotice } from "./thread-undo-notice";
 import { useThreadListActions } from "./useThreadListActions";
 
@@ -469,6 +470,24 @@ describe("thread action undo", () => {
       environmentId: thread.environmentId,
       input: { threadId: thread.id, reason: "user" },
     });
+  });
+
+  it("keeps a snoozed row in place when its wake time changes", async () => {
+    const actions = useThreadListActions();
+    const snoozeRow = async (thread: EnvironmentThreadShell) => {
+      const dismiss = vi.fn(() => ({ finished: Promise.resolve(), restore: () => {} }));
+      const unregister = registerThreadDismissal(`${thread.environmentId}:${thread.id}`, dismiss);
+      expect(await actions.snoozeThread(thread, "2099-01-02T09:00:00.000Z")).toBe(true);
+      unregister();
+      return dismiss.mock.calls.length;
+    };
+    const snoozed = makeThread({
+      id: ThreadId.make("already-snoozed"),
+      snoozedUntil: "2099-01-01T09:00:00.000Z",
+    });
+
+    expect(await snoozeRow(makeThread({ id: ThreadId.make("awake") }))).toBe(1);
+    expect(await snoozeRow(snoozed)).toBe(0);
   });
 
   it.each(["2099-01-01T09:00:00.000Z"])(

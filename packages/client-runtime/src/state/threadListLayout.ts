@@ -150,7 +150,7 @@ export function threadTitleActions(thread: EnvironmentThreadShell, now: string) 
       : thread.settledOverride === "settled"
         ? "unsettleThread"
         : "settleThread",
-    snooze: !snoozed && canSnooze(thread, { now }),
+    snooze: canSnooze(thread, { now }),
     settleSnoozed:
       snoozed &&
       canSettleSnoozedThread({
@@ -223,8 +223,9 @@ export function resolveThreadListSwipeActions(input: {
   readonly primary: Exclude<ThreadListSwipeAction, "snooze">;
   readonly secondary: "snooze" | null;
 } {
+  const secondary = input.snoozeSupported && input.snoozable ? "snooze" : null;
   if (input.snoozed === true) {
-    return { primary: "unsnooze", secondary: null };
+    return { primary: "unsnooze", secondary };
   }
   const primary = input.settlementSupported
     ? input.variant === "slim"
@@ -233,7 +234,7 @@ export function resolveThreadListSwipeActions(input: {
     : "archive";
   return {
     primary,
-    secondary: input.snoozeSupported && input.snoozable ? "snooze" : null,
+    secondary,
   };
 }
 

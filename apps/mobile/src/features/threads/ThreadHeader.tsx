@@ -97,7 +97,7 @@ export function ThreadHeader(props: {
       const choices = threadTitleSnoozes(date, serverConfig.settings.snoozePresets, m);
       titleMenu.push({
         id: `${snoozeKey}:${date.toDateString()}`,
-        title: gt`Snooze until`,
+        title: menu.primary === "unsnoozeThread" ? gt`Change snooze` : gt`Snooze until`,
         icon: "clock",
         items: [
           ...choices.map(({ pick, ...item }) => ({

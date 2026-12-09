@@ -2394,6 +2394,9 @@ function threadRowMenu(input: {
       ...shared,
       direct: [
         { id: "unsnooze", title: m(msg("Wake thread")), image: "clock" },
+        ...(input.snoozeSecondary
+          ? [{ id: "snooze", title: m(msg("Change snooze")), image: "clock" }]
+          : []),
         ...(canSettleSnoozedThread({
           settledOverride: thread.settledOverride,
           settlementSupported: context.settlementSupported,
@@ -2404,7 +2407,9 @@ function threadRowMenu(input: {
       ],
       organize: organizeBase,
       trailing: trailingWithArchive,
-    });
+    }).map((entry) =>
+      entry.id === "snooze" ? { ...entry, children: input.snoozeEntries } : entry,
+    );
   }
   if (!context.settlementSupported) {
     return layout({

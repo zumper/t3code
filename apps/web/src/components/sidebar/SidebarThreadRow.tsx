@@ -155,6 +155,7 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "../Sidebar.snooze";
+import { SnoozeDrillDownMenuItems } from "./SnoozeDrillDownMenuItems";
 import { useQuietThreadShell } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
@@ -522,9 +523,12 @@ function SnoozeMenuButton(props: {
   environmentId: EnvironmentId;
   /** Set while the thread shows Woke: the button turns into the Woke alarm and the menu leads with Dismiss. */
   onDismissWoke: (() => void) | null;
+  /** The thread is snoozed already, so the menu changes its wake time. */
+  isSnoozed?: boolean;
 }) {
   const { open, onOpenChange, onSnooze, timestampFormat, environmentId, onDismissWoke } = props;
   const gt = useGT();
+  const snoozeLabel = props.isSnoozed ? gt`Change snooze` : gt`Snooze thread`;
   const messages = useMessages();
   // Keep a native tab stop in every row. A reverse Tab or direct focus can
   // land on the button before the row has ever been hovered or focused.
@@ -565,7 +569,7 @@ function SnoozeMenuButton(props: {
         },
         onMouseDown: (event: ReactMouseEvent) => event.preventDefault(),
       })}
-      aria-label={onDismissWoke ? gt`Woke from snooze` : gt`Snooze thread`}
+      aria-label={onDismissWoke ? gt`Woke from snooze` : snoozeLabel}
       onClick={(event) => {
         event.stopPropagation();
         if (!ready) onOpenChange(true);
@@ -580,7 +584,7 @@ function SnoozeMenuButton(props: {
   const trigger = (
     <SharedTooltipTrigger
       render={ready ? <MenuTrigger render={button} /> : button}
-      label={onDismissWoke ? gt`Woke from snooze` : <T>Snooze thread</T>}
+      label={onDismissWoke ? gt`Woke from snooze` : snoozeLabel}
     >
       {onDismissWoke ? (
         <AlarmClockFilledIcon className="size-3" />
@@ -631,6 +635,14 @@ function SnoozeMenuButton(props: {
           </MenuItem>
         ))}
         {presets.length > 0 ? <MenuSeparator /> : null}
+        <SnoozeDrillDownMenuItems
+          open={open}
+          timestampFormat={timestampFormat}
+          onPick={(id) => {
+            const picked = pickSnoozePreset(presets, id, timestampFormat, environmentId, messages);
+            if (picked) onSnooze(picked);
+          }}
+        />
         <MenuItem
           onClick={async (event) => {
             event.stopPropagation();
@@ -2241,7 +2253,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     // Snooze and Settle are wider than the time, so they take its place instead of
                     // covering the title. Hidden, it must not take their clicks.
                     hoverControlRenders &&
-                      ((variantAction === "settle" && showSnoozeButton) || outline) &&
+                      ((variantAction !== "unsettle" && showSnoozeButton) || outline) &&
                       "group-any-hover/sidebar-row:pointer-events-none group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:right-0",
                     // The open menu takes the row's hover, so it holds the label where hover put it.
                     snoozeMenuOpen && "pointer-events-none absolute right-0 opacity-0",
@@ -2281,6 +2293,27 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     </span>
                   )}
                 </span>
+                {variantAction === "unsnooze" && showSnoozeButton ? (
+                  <span
+                    className={cn(
+                      "pointer-events-none absolute inset-y-0 right-0 flex items-stretch self-stretch opacity-0 transition-opacity has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:static has-[:focus-visible]:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:static group-any-hover/sidebar-row:opacity-100",
+                      // Keeps clear of the Wake button, which is laid over the slot's end.
+                      !outline && "mr-5",
+                      snoozeMenuOpen && "pointer-events-auto static opacity-100",
+                    )}
+                  >
+                    <SnoozeMenuButton
+                      prepare={snoozePrepared}
+                      open={snoozeMenuOpen}
+                      onOpenChange={handleSnoozeOpenChange}
+                      onSnooze={handleSnoozePreset}
+                      timestampFormat={props.timestampFormat}
+                      environmentId={thread.environmentId}
+                      onDismissWoke={null}
+                      isSnoozed
+                    />
+                  </span>
+                ) : null}
                 {!hoverControlRenders ? null : variantAction === "unsnooze" ? (
                   <button
                     type="button"
@@ -2290,6 +2323,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     className={cn(
                       "pointer-events-none absolute inset-y-0 right-0 -mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100",
                       controlsTakeRoom,
+                      snoozeMenuOpen && "pointer-events-auto opacity-100",
+                      snoozeMenuOpen && outline && "static",
                     )}
                   >
                     <AlarmClockOffIcon className="mb-px size-3" />
