@@ -1,5 +1,5 @@
 import type { ContextMenuItem, KeybindingCommand, ThreadGroup } from "@t3tools/contracts";
-import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+import type { SnoozeMenuNode, SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
@@ -133,6 +133,7 @@ export interface ThreadActionMenuState {
     readonly titleRegeneration: boolean;
   };
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
+  readonly snoozeMenu: ReadonlyArray<SnoozeMenuNode>;
   /** Guest links need their own grant, so the caller checks it instead of `canOperate`. */
   readonly canShareWithGuest?: boolean;
   /** The thread's machine offers links, this client may move threads, and no move is under way. */
@@ -156,6 +157,31 @@ export type SidebarThreadMenuState = Omit<
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
   readonly confirmsDelete: boolean;
 };
+
+/** The snooze submenu: flat presets, the "In" and "Another day" drill-downs, then Custom. */
+export function buildSnoozeMenuChildren(
+  presets: ReadonlyArray<SnoozePreset>,
+  drillDown: ReadonlyArray<SnoozeMenuNode>,
+  resolve: MessageResolver = m,
+): Array<ContextMenuItem<`snooze:${string}`>> {
+  const toItem = (node: SnoozeMenuNode): ContextMenuItem<`snooze:${string}`> => ({
+    id: `snooze:${node.id}`,
+    label: node.label,
+    ...(node.children ? { children: node.children.map(toItem) } : {}),
+  });
+  return [
+    ...presets.map((preset) => ({
+      id: `snooze:${preset.id}` as const,
+      label: preset.label,
+      detail: preset.whenLabel,
+    })),
+    ...drillDown.map((node, index) => ({
+      ...toItem(node),
+      separatorBefore: index === 0 && presets.length > 0,
+    })),
+    { id: "snooze:custom", label: resolve(msg("Custom…")), separatorBefore: true },
+  ];
+}
 
 /**
  * Local navigation, read markers, and copying remain available to read-only clients. Organize and
@@ -267,24 +293,6 @@ function withShortcutDetails(
   });
 }
 
-function snoozeChildren(
-  presets: ReadonlyArray<SnoozePreset>,
-  resolve: MessageResolver,
-): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
-  return [
-    ...presets.map((preset) => ({
-      id: `snooze:${preset.id}` as const,
-      label: preset.label,
-      detail: preset.whenLabel,
-    })),
-    {
-      id: "snooze:custom" as const,
-      label: resolve(msg("Custom…")),
-      separatorBefore: presets.length > 0,
-    },
-  ];
-}
-
 /** Thread identifiers first, then workspace details. */
 function copyChildren(
   branch: string | null,
@@ -394,7 +402,7 @@ export function buildSidebarThreadMenuItems(
                 id: "snooze" as const,
                 label: resolve(msg({ context: "verb, snooze the thread" })`Snooze`),
                 disabled: !state.canSnoozeNow,
-                children: snoozeChildren(state.snoozePresets, resolve),
+                children: buildSnoozeMenuChildren(state.snoozePresets, state.snoozeMenu, resolve),
               },
         ]
       : []),
@@ -594,7 +602,7 @@ export function buildThreadActionMenuItems(
                 label: resolve(msg({ context: "verb, snooze the thread" })`Snooze`),
                 icon: "clock",
                 disabled: !state.canSnoozeNow,
-                children: snoozeChildren(state.snoozePresets, resolve),
+                children: buildSnoozeMenuChildren(state.snoozePresets, state.snoozeMenu, resolve),
               },
         ]
       : []),
