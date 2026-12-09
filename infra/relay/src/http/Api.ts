@@ -1289,13 +1289,11 @@ export const layerTokenApi = HttpApiBuilder.group(
           return yield* new HttpApiError.Unauthorized({});
         }
 
-        const verified = yield* verifyClerkBearerToken(
+        const verified = yield* verifyRelayClientBearerToken(
+          config,
           identityProvider,
           args.payload.subject_token,
         ).pipe(Effect.catch(() => relayAuthInvalidError("invalid_bearer")));
-        if (!verified.sub || !hasExpectedClerkAudience(verified.aud, config.clerkJwtAudience)) {
-          return yield* relayAuthInvalidError("invalid_bearer");
-        }
         const proofKeyThumbprint = yield* requireDpopProof().pipe(
           Effect.provideService(DpopProofs.DpopProofReplay, dpopProofs),
         );
