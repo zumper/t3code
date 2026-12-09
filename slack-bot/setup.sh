@@ -86,6 +86,19 @@ if [[ -f "$source" ]]; then
 else
   curl -fsSL "$RAW/slack-bot.ts" -o "$tmp" || die "Could not download the workflow."
 fi
+# T3 refuses a new version while runs of the old one are open, and keeps serving the old one, so
+# update only once none are.
+version="$(sed -nE 's/^ +version: ([0-9]+),$/\1/p' "$tmp" | head -1)"
+if [[ -f "$WORKFLOW" ]]; then
+  runs="$(t3 workflow list --json --limit 500 2>&1)" || die "T3 could not list workflow runs: $runs"
+  open="$(jq --argjson v "${version:-0}" '[.[] | select(.workflow == "slack-bot" and .version != $v
+    and (.status == "running" or .status == "waiting" or .status == "paused"))] | length' \
+    <<<"$runs")"
+  if [[ "$open" != 0 ]]; then
+    rm -f "$tmp"
+    die "$open Slack request(s) from the older workflow are still open. In T3, open the command palette → Open workflows, answer or cancel them, then run this again."
+  fi
+fi
 mkdir -p "$(dirname "$WORKFLOW")"
 mv "$tmp" "$WORKFLOW"
 chmod 644 "$WORKFLOW"
