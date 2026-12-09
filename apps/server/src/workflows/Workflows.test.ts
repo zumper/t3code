@@ -769,6 +769,7 @@ const triggered = [
           key: (request) =>
             request.headers["x-delivery"] ??
             (JSON.parse(request.body) as { readonly delivery?: string }).delivery,
+          reply: (request) => request.headers["x-challenge"],
         }),
       ],
     },
@@ -3152,10 +3153,12 @@ it.effect("a request to a hook starts a run, its retry is the same run, and a ba
         assert.isTrue(Option.isNone(yield* deliver("hello", "d1", "not the token")));
         const first = Option.getOrThrow(yield* deliver("hello", "d1"));
         assert.deepStrictEqual(Option.getOrThrow(yield* deliver("hello", "d1")), first);
+        assert("runId" in first);
         const done = yield* workflows.waitFor(first.runId, status("completed"));
         assert.equal(done.result, "hello");
 
         const ping = Option.getOrThrow(yield* deliver("ping", "d2"));
+        assert("runId" in ping);
         const skipped = yield* workflows.waitFor(ping.runId, status("skipped"));
         assert.equal(skipped.detail, "only a ping");
 
@@ -3172,6 +3175,12 @@ it.effect("a request to a hook starts a run, its retry is the same run, and a ba
         // A key the workflow cannot read off the request turns the request down.
         const unreadable = yield* send({}, "not json").pipe(Effect.flip);
         assert.equal(unreadable._tag, "WorkflowInputError");
+        // A request the hook replies to is answered with that text and starts no run.
+        const before = (yield* workflows.list()).length;
+        assert.deepStrictEqual(Option.getOrThrow(yield* send({ "x-challenge": "abc" }, "")), {
+          reply: "abc",
+        });
+        assert.lengthOf(yield* workflows.list(), before);
         return token;
       }),
     );
