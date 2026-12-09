@@ -49,7 +49,7 @@ run it with `--new-bot` at the end.
 
 Paste the command from the teammate's message into a terminal. It:
 
-1. Checks that their T3 answers, then prints the app manifest for their bot and copies it to your
+1. Checks that their T3 answers, then prints the app manifest (JSON) for their bot and copies it to your
    clipboard.
 2. Waits while you create the app from the manifest (https://api.slack.com/apps → **Create New
    App** → **From a manifest**) and install it.

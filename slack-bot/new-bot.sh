@@ -44,16 +44,20 @@ reply="$(curl -s --max-time 20 -X POST -H 'content-type: application/json' \
 [[ "$reply" == "t3-slack-bot-new" ]] ||
   die "$name's T3 didn't answer. It must be running and online; try again later."
 
-template="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/manifest.yaml"
+# JSON pastes into either tab of Slack's manifest editor (YAML reads JSON). The Messages tab is on
+# so the bot can DM its owner once it's set up; it's read-only, so people can't write back.
+template="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/manifest.json"
 if [[ -f "$template" ]]; then
-  manifest="$(cat "$template")"
+  template="$(cat "$template")"
 else
-  manifest="$(curl -fsSL "$RAW/manifest.yaml")" || die "Could not download the manifest template."
+  template="$(curl -fsSL "$RAW/manifest.json")" || die "Could not download the manifest template."
 fi
-manifest="$(printf '%s\n' "$manifest" | grep -v '^# ')"
-manifest="${manifest//__NAME__/$name}"
-manifest="${manifest//__HANDLE__/$handle}"
-manifest="${manifest//__URL__/$url}"
+manifest="$(jq --arg name "$name" --arg handle "$handle" --arg url "$url" '
+  .display_information.name = "\($name)'"'"'s T3 bot"
+  | .display_information.description = "Tag me in a thread and \($name)'"'"'s T3 Code picks it up."
+  | .features.bot_user.display_name = $handle
+  | .settings.event_subscriptions.request_url = $url' <<<"$template")" ||
+  die "Could not fill in the manifest."
 
 printf '%s\n' "$manifest"
 copied=""
