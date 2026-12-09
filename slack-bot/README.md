@@ -1,16 +1,17 @@
 # Your own Slack bot for T3 Code
 
-Tag your bot in a Slack thread, for example `@sam-t3 investigate this`, and your T3 Code starts an
-agent on it with the whole thread as context.
+Tag your bot in a Slack thread, for example `@sam-t3 investigate this`, and a new thread starts in
+your T3 with the whole Slack thread as context. Everything else happens in that thread.
 
-- The bot reacts 👀 on the message that tagged it.
-- When you tag it, the agent starts right away. When someone else tags it, the message gets ⏳ and
-  T3 asks you to **Start** or **Decline**, showing the whole thread.
-- The agent works in a thread in your sidebar, titled `#channel · requester · topic`, where the
-  requester is whoever started the Slack thread.
-- When the agent finishes, the message gets ✅ (❌ if it failed, 🚫 if you declined). T3 then
-  shows you its reply: **Post**, **Post my text** or **Skip**. Nothing reaches Slack without
-  your OK.
+- The bot reacts 👀 on the message that tagged it. The thread is titled
+  `#channel · requester · topic`, where the requester is whoever started the Slack thread.
+- When you tag it, the agent starts right away. When someone else does, the message gets ⏳ and
+  the agent first asks you **Start** or **Decline** in the thread.
+- When it's done, the agent shows its reply for Slack and asks **Post**, **Edit** or **Skip**.
+  Post puts it in the Slack thread; Edit lets you change it first. The message then gets ✅
+  (🚫 if you declined, ❌ if the agent couldn't do it).
+- The agent can only post through the bot after you say so in the thread. That's an instruction
+  it follows, not a lock, so read what it asks before you answer.
 
 Each person has their own bot, their own @name and their own T3. It needs a
 [zumper/t3code](https://github.com/zumper/t3code/releases) build, 0.1.16-nightly.20261209.9002 or later.
@@ -64,7 +65,8 @@ the script says so; run the same command again later.
 ## Good to know
 
 - Mentions that arrive while your machine is asleep wait up to 24 hours.
-- If you cancel a run in T3, its ⏳ or 👀 stays on the Slack message.
-- If an agent can't start, for example because its provider isn't ready, the message gets ❌.
+- If you stop or archive a thread before the agent finishes, its ⏳ or 👀 stays on the Slack
+  message.
+- If the thread can't start, for example because T3 can't find the project, the message gets ❌.
   Tag the bot again to retry.
-- Answer or cancel requests that are waiting on you before you update the workflow.
+- You can keep talking to the agent in the thread after it posts, like any other thread.

@@ -79,13 +79,19 @@ if [[ -z "$relay" || ! "$key" =~ ^[0-9a-f]{16}$ ]]; then
   die "T3 Connect is not set up on this machine. Run \`t3 connect\`, then run this again."
 fi
 
+# Copies a file that sits beside this script, or downloads it when the script was piped in.
+fetch_file() {
+  local here
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+  if [[ -f "$here/$1" ]]; then
+    cp "$here/$1" "$2"
+  else
+    curl -fsSL "$RAW/$1" -o "$2" || die "Could not download $1."
+  fi
+}
+
 tmp="$(mktemp "${TMPDIR:-/tmp}/slack-bot.XXXXXX")"
-source="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/slack-bot.ts"
-if [[ -f "$source" ]]; then
-  cp "$source" "$tmp"
-else
-  curl -fsSL "$RAW/slack-bot.ts" -o "$tmp" || die "Could not download the workflow."
-fi
+fetch_file slack-bot.ts "$tmp"
 # T3 refuses a new version while runs of the old one are open, and keeps serving the old one, so
 # update only once none are.
 version="$(sed -nE 's/^ +version: ([0-9]+),$/\1/p' "$tmp" | head -1)"
@@ -106,7 +112,12 @@ say "Installed the workflow at $WORKFLOW"
 
 mkdir -p "$CONFIG_DIR"
 chmod 700 "$CONFIG_DIR"
-FOLDER="$folder" write_config '.project = $ENV.FOLDER
+# The agent answers in Slack through t3-slack, which reads the token from the config beside it.
+fetch_file t3-slack "$CONFIG_DIR/t3-slack.new"
+chmod 700 "$CONFIG_DIR/t3-slack.new"
+mv "$CONFIG_DIR/t3-slack.new" "$CONFIG_DIR/t3-slack"
+# The workflow starts threads with t3, and T3's own PATH may not include it.
+FOLDER="$folder" T3BIN="$(command -v t3)" write_config '.project = $ENV.FOLDER | .t3 = $ENV.T3BIN
   | .botToken = (.botToken // "") | .signingSecret = (.signingSecret // "")
   | .ownerUserId = (.ownerUserId // "")'
 say "Agents will work in $folder"

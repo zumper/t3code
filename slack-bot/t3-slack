@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# What a Slack bot's agent runs to answer in the Slack thread it was tagged in. setup.sh installs
+# it beside the bot's config, which holds the token; the workflow writes the exact commands into
+# the agent's first message.
+#
+#   t3-slack <channel> <thread_ts> <message_ts> post     Post stdin in the thread; 👀 becomes ✅.
+#   t3-slack <channel> <thread_ts> <message_ts> done     👀 becomes ✅ without posting.
+#   t3-slack <channel> <thread_ts> <message_ts> decline  ⏳ becomes 🚫.
+#   t3-slack <channel> <thread_ts> <message_ts> start    Takes ⏳ off.
+#   t3-slack <channel> <thread_ts> <message_ts> failed   👀 becomes ❌.
+set -euo pipefail
+
+CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/config.json"
+die() {
+  printf 't3-slack: %s\n' "$*" >&2
+  exit 1
+}
+[[ $# -eq 4 ]] || die "usage: t3-slack <channel> <thread_ts> <message_ts> post|done|decline|start|failed"
+channel="$1" thread="$2" message="$3"
+token="$(jq -r '.botToken // ""' "$CONFIG")"
+base="$(jq -r '.apiBase // "https://slack.com/api"' "$CONFIG")"
+[[ -n "$token" ]] || die "$CONFIG has no bot token."
+
+# Form-encoded, and the token goes through stdin so it stays out of the process list.
+call() {
+  local method="$1" answer error
+  shift
+  local args=()
+  for arg in "$@"; do args+=(--data-urlencode "$arg"); done
+  answer="$(curl -s --max-time 20 -K - ${args[@]+"${args[@]}"} "$base/$method" \
+    <<<"header = \"Authorization: Bearer $token\"")"
+  [[ "$(jq -r .ok <<<"$answer" 2>/dev/null)" == true ]] && return 0
+  error="$(jq -r '.error // "no answer"' <<<"$answer" 2>/dev/null || echo "no answer")"
+  # A reaction already there, or already gone, is what was wanted.
+  [[ "$error" == already_reacted || "$error" == no_reaction ]] && return 0
+  die "Slack $method failed: $error"
+}
+react() { call reactions.add "channel=$channel" "timestamp=$message" "name=$1"; }
+unreact() { call reactions.remove "channel=$channel" "timestamp=$message" "name=$1"; }
+
+case "$4" in
+  post)
+    text="$(cat)"
+    [[ -n "${text//[[:space:]]/}" ]] || die "Nothing to post: pass the reply on stdin."
+    call chat.postMessage "channel=$channel" "thread_ts=$thread" "text=$text"
+    unreact eyes
+    react white_check_mark
+    echo "Posted in the Slack thread."
+    ;;
+  done)
+    unreact eyes
+    react white_check_mark
+    echo "Marked done in Slack without posting."
+    ;;
+  decline)
+    unreact hourglass_flowing_sand
+    unreact eyes
+    react no_entry_sign
+    echo "Marked declined in Slack."
+    ;;
+  start)
+    unreact hourglass_flowing_sand
+    echo "Took the waiting mark off in Slack."
+    ;;
+  failed)
+    unreact eyes
+    react x
+    echo "Marked failed in Slack."
+    ;;
+  *) die "Unknown action $4: use post, done, decline, start or failed." ;;
+esac
