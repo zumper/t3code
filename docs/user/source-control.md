@@ -58,6 +58,8 @@ Use **Git actions** to commit, push and open a PR. In **Pull requests**, draft c
 
 Manage PRs in **Linked items**. Ask the parent agent to watch a PR or toggle the eye in thread details. Required checks passing, failures, approval requests, reviews, comments, conflicts and merge or closure can wake the agent. Toggle off to stop watching without stopping the thread.
 
+On GitHub, a requested review also keeps a watched thread in **Working** until every requested reviewer has reviewed or the request is removed. Once a person approves, the remaining requests stop holding the thread until the agent watches the PR again; a bot's approval doesn't count.
+
 Watching also ends on merge, close, Stop, settlement, archive, ten consecutive comment-only wakes or eight consecutive read failures. Unsupported hosts can save links without tracking status.
 
 ## GitHub stacks

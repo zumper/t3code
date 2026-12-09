@@ -1369,6 +1369,12 @@ export function foldDuplicatesInto(
   };
 }
 
+const withoutReviewApproval = (watch: ThreadPullRequestWatch): ThreadPullRequestWatch => {
+  if (watch.reviewApproved === undefined) return watch;
+  const { reviewApproved: _approved, ...rest } = watch;
+  return rest;
+};
+
 function legacyPullRequestLink(
   thread: OrchestrationV2AppThread,
   linked: ThreadLinkedPullRequest,
@@ -7635,7 +7641,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               : !command.watching
                 ? undefined
                 : withUntil(
-                    (existing.watch && { ...existing.watch, requestedAt: startedAt }) ?? {
+                    // Watching again holds afresh for requested reviews an approval let go of.
+                    (existing.watch &&
+                      withoutReviewApproval({ ...existing.watch, requestedAt: startedAt })) ?? {
                       startedAt,
                       headSha: null,
                       failedChecks: [],
