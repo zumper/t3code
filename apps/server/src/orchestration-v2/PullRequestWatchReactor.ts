@@ -285,6 +285,8 @@ function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatc
     left.awaitingBaseline === right.awaitingBaseline &&
     left.checksAwaitedSince === right.checksAwaitedSince &&
     left.checksPending === right.checksPending &&
+    left.reviewsPending === right.reviewsPending &&
+    left.reviewApproved === right.reviewApproved &&
     left.checksExpected === right.checksExpected &&
     left.until === right.until
   );

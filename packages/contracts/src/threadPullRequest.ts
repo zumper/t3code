@@ -140,6 +140,16 @@ export const ThreadPullRequestWatch = Schema.Struct({
   until: Schema.optional(Schema.Literal("merged")),
   /** Set on an ended watch when Stop cleared it, so the next turn is told once. */
   stoppedAt: Schema.optional(IsoDateTime),
+  /**
+   * Whether a requested review was still outstanding at the last read, on hosts that report it.
+   * Like running checks, it keeps the thread waiting.
+   */
+  reviewsPending: Schema.optional(Schema.Boolean),
+  /**
+   * Someone other than the viewer approved since this watch started. From then on a requested
+   * review no longer keeps the thread waiting, so each approval reaches the user's inbox.
+   */
+  reviewApproved: Schema.optional(Schema.Boolean),
 });
 export type ThreadPullRequestWatch = typeof ThreadPullRequestWatch.Type;
 

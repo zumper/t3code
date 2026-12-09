@@ -358,6 +358,25 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       assert.isTrue((yield* maintenance.rebuild).valid);
       assert.deepEqual(yield* watchOf, { ...recorded, requestedAt });
 
+      // Watching again holds afresh for requested reviews; the rest of the watch carries on.
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request-watch.sync",
+        commandId: CommandId.make("pr-watch-record-approval"),
+        threadId,
+        ...key,
+        startedAt: started.startedAt,
+        watch: { ...recorded, reviewsPending: false, reviewApproved: true },
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("pr-watch-again-after-approval"),
+        threadId,
+        ...key,
+        watching: true,
+        link: { url, source: "agent" },
+      });
+      assert.deepEqual(yield* watchOf, { ...recorded, requestedAt, reviewsPending: false });
+
       yield* orchestrator.dispatch({
         type: "thread.pull-request.watch",
         commandId: CommandId.make("pr-watch-stop"),
