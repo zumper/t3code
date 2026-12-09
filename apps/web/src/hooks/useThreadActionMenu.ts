@@ -23,6 +23,7 @@ import { useRouter } from "@tanstack/react-router";
 import { type M, useMessages, msg } from "gt-react";
 
 import { pickSnoozePreset, resolveSnoozePresets } from "../components/Sidebar.snooze";
+import { resolveSnoozeDrillDown } from "../components/snoozeDrillDown.logic";
 import {
   buildThreadActionMenuItems,
   canMarkLatestRunUnread,
@@ -168,6 +169,7 @@ export function useThreadActionMenu(input: {
         hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
         supports,
         snoozePresets,
+        snoozeMenu: resolveSnoozeDrillDown(now, timestampFormat, m),
         canShareWithGuest,
         canMoveWorkspace: canMoveThreadWorkspace(thread),
         canContinueElsewhere:

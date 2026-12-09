@@ -244,6 +244,7 @@ import { SidebarPointerSensor } from "./Sidebar.pointer";
 import { createSidebarListMotion } from "./Sidebar.motion";
 import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "./Sidebar.snooze";
+import { resolveSnoozeDrillDown, snoozeDrillDownItems } from "./snoozeDrillDown.logic";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
@@ -3113,10 +3114,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           detail: preset.whenLabel,
                           disabled: !canOperateThreads(selectedThreads, true),
                         })),
+                        ...snoozeDrillDownItems(
+                          resolveSnoozeDrillDown(menuOpenedAt, timestampFormat, messages),
+                          snoozePresets.length > 0,
+                        ),
                         {
                           id: "snooze:custom",
                           label: gt`Custom…`,
-                          separatorBefore: snoozePresets.length > 0,
+                          separatorBefore: true,
                           disabled: !canOperateThreads(selectedThreads, true),
                         },
                       ],
@@ -3463,6 +3468,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   titleRegeneration: configLoaded,
                 },
                 snoozePresets,
+                snoozeMenu: resolveSnoozeDrillDown(new Date(), timestampFormat, messages),
                 confirmsDelete: confirmThreadDelete,
               },
               messages,

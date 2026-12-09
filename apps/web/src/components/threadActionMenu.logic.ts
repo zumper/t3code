@@ -5,6 +5,8 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
+import type { SnoozeMenuNode } from "@t3tools/client-runtime/state/thread-settled";
+import { withSnoozeDrillDown } from "./snoozeDrillDown.logic";
 
 export type ThreadActionMenuId =
   | "find"
@@ -135,6 +137,7 @@ export interface ThreadActionMenuState {
     readonly titleRegeneration: boolean;
   };
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
+  readonly snoozeMenu?: ReadonlyArray<SnoozeMenuNode>;
   /** Guest links need their own grant, so the caller checks it instead of `canOperate`. */
   readonly canShareWithGuest?: boolean;
   /** The thread's machine offers links, this client may move threads, and no move is under way. */
@@ -397,7 +400,10 @@ export function buildSidebarThreadMenuItems(
                 id: "snooze" as const,
                 label: resolve(msg({ context: "verb, snooze the thread" })`Snooze`),
                 disabled: !state.canSnoozeNow,
-                children: snoozeChildren(state.snoozePresets, resolve),
+                children: withSnoozeDrillDown(
+                  snoozeChildren(state.snoozePresets, resolve),
+                  state.snoozeMenu,
+                ),
               },
         ]
       : []),
@@ -598,7 +604,10 @@ export function buildThreadActionMenuItems(
                 label: resolve(msg({ context: "verb, snooze the thread" })`Snooze`),
                 icon: "clock",
                 disabled: !state.canSnoozeNow,
-                children: snoozeChildren(state.snoozePresets, resolve),
+                children: withSnoozeDrillDown(
+                  snoozeChildren(state.snoozePresets, resolve),
+                  state.snoozeMenu,
+                ),
               },
         ]
       : []),

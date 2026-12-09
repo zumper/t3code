@@ -141,6 +141,7 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "../Sidebar.snooze";
+import { SnoozeDrillDownMenuItems } from "./SnoozeDrillDownMenuItems";
 import { useQuietThreadShell } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
@@ -571,6 +572,14 @@ function SnoozeMenuButton(props: {
           </MenuItem>
         ))}
         {presets.length > 0 ? <MenuSeparator /> : null}
+        <SnoozeDrillDownMenuItems
+          open={open}
+          timestampFormat={timestampFormat}
+          onPick={(id) => {
+            const picked = pickSnoozePreset(presets, id, timestampFormat, environmentId, messages);
+            if (picked) onSnooze(picked);
+          }}
+        />
         <MenuItem
           onClick={async (event) => {
             event.stopPropagation();

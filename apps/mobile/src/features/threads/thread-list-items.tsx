@@ -25,6 +25,7 @@ import { threadArrangementOpenAtom } from "../../state/thread-order";
 import { staleThreadRowEnvironmentIdsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
+import { isLeafSnoozeAction, useSnoozeDrillDownActions } from "./use-snooze-drill-down-actions";
 import type { ThreadMoveDestination } from "./threadOrder";
 import type {
   EnvironmentProject,
@@ -1803,6 +1804,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     const minute = threadListMinute(new Date().toISOString());
     if (minute > snoozeMinute) setTouchedSnoozeMinute(minute);
   };
+  const snoozeDrillDownActions = useSnoozeDrillDownActions(
+    snoozeSecondary === "snooze",
+    snoozeMinute,
+  );
   const snoozeMenuItems = useCallback(
     (presets: typeof snoozePresets) => [
       ...presets.map((preset) => ({
@@ -1810,14 +1815,17 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         title: preset.label,
         subtitle: preset.whenLabel,
       })),
+      ...snoozeDrillDownActions,
       { id: "snooze:custom", title: gt({ context: "custom snooze time" })`Custom…`, subtitle: "" },
     ],
-    [gt],
+    [gt, snoozeDrillDownActions],
   );
   const snoozePresetActions = useMemo(
     () => snoozeMenuItems(snoozePresets),
     [snoozeMenuItems, snoozePresets],
   );
+  const leafSnoozeMenuItems = (presets: typeof snoozePresets) =>
+    snoozeMenuItems(presets).filter(isLeafSnoozeAction);
   const reorderMenuItems = useMemo<MenuAction[]>(
     () =>
       props.reorderSupported === true
@@ -2295,7 +2303,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           );
           return Dialog.choose(
             title,
-            snoozeMenuItems(presets).map((item) => ({
+            leafSnoozeMenuItems(presets).map((item) => ({
               text: [item.title, item.subtitle].filter(Boolean).join(" · "),
               onPress: () => handleMenuAction({ nativeEvent: { event: item.id } }, presets),
             })),
