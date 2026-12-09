@@ -108,6 +108,13 @@ only loopback origins, so it answered 401, which the server misread as "link rev
 loopback forwarder in front of the server if nothing listens there. A host already marked
 revoked recovers on its own once it starts this build; don't re-link it.
 
+### Webhook triggers can answer a URL check
+
+`webhook("name", { reply })` in a workflow answers a request with the string `reply` returns,
+and HTTP 200, without starting a run. Services such as Slack check a new webhook URL this
+way before they send it anything. [slack-bot/](slack-bot/) uses it to give each teammate their
+own Slack bot that starts agents in their T3.
+
 ### The launch check can run beside an open app
 
 `T3CODE_DESKTOP_APP_DATA_DIR` moves the desktop app's Electron profile, and with it the

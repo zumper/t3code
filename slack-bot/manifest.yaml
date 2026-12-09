@@ -1,0 +1,31 @@
+# Template for new-bot.sh, which fills in the three __PLACEHOLDERS__.
+display_information:
+  name: __NAME__'s T3 bot
+  description: Tag me in a thread and __NAME__'s T3 Code picks it up.
+features:
+  bot_user:
+    display_name: __HANDLE__
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      - app_mentions:read
+      - channels:history
+      - groups:history
+      - im:history
+      - mpim:history
+      - channels:read
+      - groups:read
+      - im:read
+      - mpim:read
+      - users:read
+      - reactions:write
+      - chat:write
+settings:
+  event_subscriptions:
+    request_url: __URL__
+    bot_events:
+      - app_mention
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
