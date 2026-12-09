@@ -43,6 +43,8 @@ export interface AgentOptions<A, I> extends AgentLaunch {
   readonly brief: string;
   /** The new thread's title. `<workflow>: <step>` by default. */
   readonly title?: string;
+  /** List the new thread in the sidebar like any other, not only inside the run. */
+  readonly listed?: boolean;
   readonly returns?: Schema.Codec<A, I>;
   readonly model?: AgentModel;
   readonly project?: string;
@@ -79,6 +81,7 @@ const AGENT_OPTIONS = [
   "timeout",
   "quiet",
   "title",
+  "listed",
   "workspace",
   "runtimeMode",
   "interactionMode",
@@ -90,6 +93,7 @@ const NEW_THREAD_OPTIONS = [
   "environment",
   "model",
   "title",
+  "listed",
   "workspace",
   "runtimeMode",
   "interactionMode",
@@ -245,7 +249,12 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     agents
       .start({
         key: `${run.runId}/${name}/${key}`,
-        origin: { runId: run.runId, workflow: run.workflow, step: name },
+        origin: {
+          runId: run.runId,
+          workflow: run.workflow,
+          step: name,
+          ...(options.listed === true ? { listed: true } : {}),
+        },
         title: options.title ?? `${run.workflow}: ${name}`,
         // Only the step's own `thread` is refused them; a correction on the thread it made is not.
         launch: thread === undefined || thread === options.thread ? launch : undefined,
