@@ -354,6 +354,7 @@ import {
   resolveProviderSlashCommandsForCwd,
 } from "@t3tools/client-runtime/providerSkills";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { ComposerPinnedSkills } from "./ComposerPinnedSkills";
 import { Kbd } from "../ui/kbd";
 import { fillPendingSecretRequest } from "./SecretRequestCard";
 import {
@@ -5524,6 +5525,36 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       : gt`Secure all (${{ count: keys.length }})`}
                   </Button>
                 ) : null}
+                <ComposerPinnedSkills
+                  skills={selectedProviderSkills}
+                  slashCommands={selectedProviderSlashCommands}
+                  pinnedSkillNames={settings.pinnedSkills}
+                  disabled={
+                    !canOperateThread ||
+                    isSendBusy ||
+                    activePendingProgress !== null ||
+                    submissionBlocked
+                  }
+                  readDraft={() => promptRef.current}
+                  writeDraft={(next) => {
+                    promptRef.current = next;
+                    setPrompt(next);
+                  }}
+                  focusDraft={() =>
+                    window.requestAnimationFrame(() => composerEditorRef.current?.focusAtEnd())
+                  }
+                  send={() =>
+                    submitComposer(
+                      undefined,
+                      resolveComposerDispatchMode({
+                        running: phase === "running" || phase === "connecting",
+                        alternateModifier: false,
+                        activeTurnDefault: followUpBehavior,
+                        canSteer,
+                      }),
+                    )
+                  }
+                />
                 <div
                   data-chat-composer-actions="right"
                   data-chat-composer-transition-actions="true"
