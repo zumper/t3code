@@ -36,6 +36,7 @@ export interface WebhookTrigger {
   readonly kind: "webhook";
   readonly name: string;
   readonly key: ((request: WebhookRequest) => string | undefined) | undefined;
+  readonly reply: ((request: WebhookRequest) => string | undefined) | undefined;
 }
 /** New issues or pull requests of a project, which the engine looks for by itself. */
 export interface OpenedTrigger {
@@ -118,16 +119,19 @@ export const daily = (
 };
 
 /**
- * A run for each request to this workflow's hook URL (`t3 workflow hooks` prints it). The run
- * decides what the request means, `stop` included. Two requests for which `key` gives the same
- * text are one run, which is how a sender's retries are told from new deliveries.
+ * A run for each request to this workflow's hook URL. Requests `key` gives the same text for are
+ * one run, so a sender's retries start nothing new. A request `reply` gives text for is answered
+ * with it and starts no run: a sender's URL handshake, such as Slack's `url_verification`.
  */
 export const webhook = (
   name: string,
-  options?: { readonly key?: (request: WebhookRequest) => string | undefined },
+  options?: {
+    readonly key?: (request: WebhookRequest) => string | undefined;
+    readonly reply?: (request: WebhookRequest) => string | undefined;
+  },
 ): Trigger<WebhookRequest> => {
-  checkOptions(`webhook("${name}")`, options, ["key"]);
-  return { kind: "webhook", name, key: options?.key };
+  checkOptions(`webhook("${name}")`, options, ["key", "reply"]);
+  return { kind: "webhook", name, key: options?.key, reply: options?.reply };
 };
 
 /** Refuses two hooks of one name, or two triggers that would fire on the same thing. */

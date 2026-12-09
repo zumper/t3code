@@ -728,6 +728,14 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           Effect.orElseSucceed(() => false),
         ));
       if (!known) return Option.none();
+      const reply = yield* Effect.try({
+        try: () => hook.trigger.reply?.(delivery.request),
+        catch: (error) =>
+          new WorkflowInputError({
+            problem: `The reply of hook ${hook.name} could not be made for the request: ${text(error)}`,
+          }),
+      });
+      if (typeof reply === "string") return Option.some({ reply });
       const authored = yield* Effect.try({
         try: () => hook.trigger.key?.(delivery.request),
         catch: (error) =>

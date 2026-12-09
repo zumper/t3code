@@ -182,16 +182,20 @@ export class Workflows extends Context.Service<
     /** The hook URLs of the registered workflows. */
     readonly hooks: Effect.Effect<ReadonlyArray<WorkflowHook>, WorkflowInputError>;
     /**
-     * Start the run a request to a hook asks for. Nothing, for a hook or token that is not known.
-     * `deliveryId` names the delivery when its carrier vouches for one, so its retry is one run.
-     * A hook starts a bounded number of new runs a minute and is busy past that.
+     * Start the run a request to a hook asks for, or the text its hook's `reply` answers it with.
+     * Nothing, for a hook or token that is not known. `deliveryId` names the delivery when its
+     * carrier vouches for one, so its retry is one run. A hook starts a bounded number of new
+     * runs a minute and is busy past that.
      */
     readonly deliver: (delivery: {
       readonly hookId: string;
       readonly token: string;
       readonly request: WebhookRequest;
       readonly deliveryId?: string;
-    }) => Effect.Effect<Option.Option<{ readonly runId: string }>, WorkflowError>;
+    }) => Effect.Effect<
+      Option.Option<{ readonly runId: string } | { readonly reply: string }>,
+      WorkflowError
+    >;
     /** What workflows keep in the store under keys starting with `prefix`, for a person to see. */
     readonly stored: (
       prefix: string,
