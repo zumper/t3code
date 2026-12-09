@@ -6,14 +6,14 @@ agent on it with the whole thread as context.
 - The bot reacts 👀 on the message that tagged it.
 - When you tag it, the agent starts right away. When someone else tags it, the message gets ⏳ and
   T3 asks you to **Start** or **Decline**, showing the whole thread.
-- The agent's thread is titled `#channel · requester · topic`, where the requester is whoever
-  started the Slack thread.
+- The agent works in a thread in your sidebar, titled `#channel · requester · topic`, where the
+  requester is whoever started the Slack thread.
 - When the agent finishes, the message gets ✅ (❌ if it failed, 🚫 if you declined). T3 then
   shows you its reply: **Post**, **Post my text** or **Skip**. Nothing reaches Slack without
   your OK.
 
 Each person has their own bot, their own @name and their own T3. It needs a
-[zumper/t3code](https://github.com/zumper/t3code/releases) build from 2026-12-09 or later.
+[zumper/t3code](https://github.com/zumper/t3code/releases) build, 0.1.16-nightly.20261209.9002 or later.
 
 ## Set up your bot
 

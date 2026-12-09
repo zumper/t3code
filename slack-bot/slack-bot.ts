@@ -185,7 +185,7 @@ const Saved = Schema.Struct({ bot: Schema.String, owner: Schema.String });
 export default workflow(
   "slack-bot",
   {
-    version: 1,
+    version: 2,
     payload: WebhookRequest,
     concurrency: 3,
     asks: { "slack-request": "Slack request", "slack-reply": "Slack reply" },
@@ -378,6 +378,7 @@ export default workflow(
       project: context.project,
       ...(context.model ? { model: context.model } : {}),
       title: threadTitle,
+      listed: true,
       timeout: "4 hours",
       returns: Done,
       brief: [

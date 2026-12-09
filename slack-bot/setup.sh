@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up your own Slack bot for T3 Code. Needs a zumper/t3code build from 2026-12-09 or later.
+# Sets up your own Slack bot for T3 Code. Needs a zumper/t3code build 0.1.16-nightly.20261209.9002 or later.
 #
 #   setup.sh [folder]            Install the workflow for agents that work in <folder>, ask what
 #                                to call your bot, and copy a message for the Slack admin. Once
@@ -113,11 +113,11 @@ for _ in $(seq 1 20); do
   sleep 1
 done
 if [[ "$path" != /api/hooks/* ]]; then
-  die "T3 did not load the workflow. Check that T3 is running, that Settings → Labs → Workflows is on, and that T3 is the zumper/t3code build from 2026-12-09 or later. T3 shows the workflow's own errors on its page under Workflows."
+  die "T3 did not load the workflow. Check that T3 is running, that Settings → Labs → Workflows is on, and that T3 is the zumper/t3code build 0.1.16-nightly.20261209.9002 or later. T3 shows the workflow's own errors on its page under Workflows."
 fi
 url="$relay/v1/hooks/$key/${path#/api/hooks/}"
 answers_challenge "$url" ||
-  die "Slack could not reach your T3. It needs the zumper/t3code build from 2026-12-09 or later, and T3 Connect must be online."
+  die "Slack could not reach your T3. It needs the zumper/t3code build 0.1.16-nightly.20261209.9002 or later, and T3 Connect must be online."
 
 if [[ "$(cat "$SECRETS/cloud-hold-webhooks-while-offline.bin" 2>/dev/null)" != "true" ]]; then
   say ""
