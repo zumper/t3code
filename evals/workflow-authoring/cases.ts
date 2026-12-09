@@ -160,7 +160,13 @@ export const cases: ReadonlyArray<Case> = [
                       body,
                     },
                   })
-                  .pipe(Effect.map(Option.getOrThrow));
+                  .pipe(
+                    Effect.map(Option.getOrThrow),
+                    Effect.filterOrElse(
+                      (result) => "runId" in result,
+                      () => Effect.die("The webhook replied instead of starting a run."),
+                    ),
+                  );
               const problems: Array<string> = [];
 
               const fine = yield* deliver("d1", SUCCEEDED);
