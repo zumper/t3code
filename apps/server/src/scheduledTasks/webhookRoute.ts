@@ -135,9 +135,16 @@ export const layer = HttpApiBuilder.group(
           yield* Effect.logWarning("Workflow hook delivery failed", { hookId: params.hookId });
           return json(500, { error: "internal_error" }, "error");
         }
-        return Option.isNone(started.success)
-          ? json(404, { error: "hook_not_found" }, "not_found")
-          : json(202, { runId: started.success.value.runId }, "accepted");
+        if (Option.isNone(started.success)) {
+          return json(404, { error: "hook_not_found" }, "not_found");
+        }
+        const answer = started.success.value;
+        return "reply" in answer
+          ? HttpServerResponse.text(answer.reply, {
+              status: 200,
+              headers: { [WEBHOOK_OUTCOME_HEADER]: "replied" },
+            })
+          : json(202, { runId: answer.runId }, "accepted");
       }
       const result = yield* scheduledTasks
         .triggerWebhook({
