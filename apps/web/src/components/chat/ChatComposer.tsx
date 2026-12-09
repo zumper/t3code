@@ -316,6 +316,7 @@ import {
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
 } from "@t3tools/client-runtime/providerSkills";
+import { ComposerPinnedSkills } from "./ComposerPinnedSkills";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { Kbd } from "../ui/kbd";
 import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
@@ -2898,6 +2899,29 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     );
   };
   const handleSubmitMessageStable = useStableCallback(handleSubmitMessage);
+  const sendPinnedSkill = (skillName: string, requiresArgument: boolean) => {
+    const draft = promptRef.current.trim();
+    if (!draft && requiresArgument) {
+      // Sending without the argument would fail, so leave the skill in the composer to finish.
+      const nextPrompt = `$${skillName} `;
+      promptRef.current = nextPrompt;
+      setPrompt(nextPrompt);
+      window.requestAnimationFrame(() => composerEditorRef.current?.focusAtEnd());
+      return;
+    }
+    const nextPrompt = draft ? `$${skillName} ${draft}` : `$${skillName}`;
+    promptRef.current = nextPrompt;
+    setPrompt(nextPrompt);
+    submitComposer(
+      undefined,
+      resolveComposerDispatchMode({
+        running: phase === "running" || phase === "connecting",
+        alternateModifier: false,
+        activeTurnDefault: followUpBehavior,
+        canSteer,
+      }),
+    );
+  };
   const submitCitationAndSend = () => {
     return submitComposer(
       undefined,
@@ -4902,6 +4926,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 )}
               >
                 {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
+                <ComposerPinnedSkills
+                  skills={selectedProviderSkills}
+                  slashCommands={selectedProviderSlashCommands}
+                  pinnedSkillNames={settings.pinnedSkills}
+                  disabled={
+                    !canOperateThread ||
+                    isSendBusy ||
+                    activePendingProgress !== null ||
+                    submissionBlocked
+                  }
+                  onRunSkill={sendPinnedSkill}
+                />
                 <div
                   data-chat-composer-actions="right"
                   data-chat-composer-transition-actions="true"
