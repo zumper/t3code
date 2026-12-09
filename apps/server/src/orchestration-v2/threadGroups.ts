@@ -40,6 +40,6 @@ export const newGroupFor = (
 ): ThreadGroup | undefined =>
   isListedThreadLineage(thread.lineage) &&
   thread.delegatedFrom == null &&
-  thread.workflowRun == null
+  (thread.workflowRun == null || thread.workflowRun.listed === true)
     ? { id: NodeCrypto.randomUUID(), name: groupName(thread.title) }
     : undefined;

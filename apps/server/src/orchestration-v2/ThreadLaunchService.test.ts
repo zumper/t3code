@@ -480,7 +480,7 @@ it.effect.each(
   },
 );
 
-it.effect("leaves delegated tasks and workflow agent steps out of the top-level list", () => {
+it.effect("leaves delegated tasks and unlisted workflow steps out of the top-level list", () => {
   const harness = makeHarness();
   return Effect.gen(function* () {
     const launches = yield* ThreadLaunch.ThreadLaunchService;
@@ -510,10 +510,22 @@ it.effect("leaves delegated tasks and workflow agent steps out of the top-level 
         step: "agent",
       },
     });
+    const listedStep = yield* launches.launch({
+      ...launchInput({ command: "command:listed-step", thread: "thread:listed-step" }),
+      createdBy: "system",
+      creationSource: "server",
+      workflowRun: {
+        environmentId: EnvironmentId.make("environment:local"),
+        runId: "run:2",
+        workflow: "slack",
+        step: "work",
+        listed: true,
+      },
+    });
     const listed = yield* threads.listProjectThreads({ projectId, includeSubagents: false });
-    assert.deepEqual(
+    assert.sameMembers(
       listed.map((thread) => thread.id),
-      [ThreadId.make("thread:top-level")],
+      [ThreadId.make("thread:top-level"), listedStep.threadId],
     );
     const all = yield* threads.listProjectThreads({ projectId, includeSubagents: true });
     assert.includeMembers(
