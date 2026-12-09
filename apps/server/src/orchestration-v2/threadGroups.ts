@@ -21,7 +21,7 @@ export const canShareGroup = (
 ) =>
   isListedThreadLineage(thread.lineage) &&
   thread.delegatedFrom == null &&
-  thread.workflowRun == null;
+  (thread.workflowRun == null || thread.workflowRun.listed === true);
 
 /**
  * A new group for an ungrouped thread and the thread it just launched or forked, named after it.
