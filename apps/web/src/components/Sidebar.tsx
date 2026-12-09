@@ -194,6 +194,7 @@ import {
   buildDraftActionMenuItems,
   buildGroupMenuItems,
   buildSidebarThreadMenuItems,
+  buildSnoozeMenuChildren,
   canMarkLatestRunUnread,
   joinMenuGroups,
   isThreadTriageAction,
@@ -239,7 +240,12 @@ import {
 import { SidebarPointerSensor } from "./Sidebar.pointer";
 import { createSidebarListMotion } from "./Sidebar.motion";
 import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
-import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "./Sidebar.snooze";
+import {
+  pickSnoozePreset,
+  resolveSnoozeDrillDown,
+  resolveSnoozePresets,
+  type SnoozePreset,
+} from "./Sidebar.snooze";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
@@ -3061,20 +3067,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       id: "snooze",
                       label: gt`Snooze (${{ count }})`,
                       disabled: !canOperateThreads(selectedThreads, true),
-                      children: [
-                        ...snoozePresets.map((preset) => ({
-                          id: `snooze:${preset.id}`,
-                          label: preset.label,
-                          detail: preset.whenLabel,
-                          disabled: !canOperateThreads(selectedThreads, true),
-                        })),
-                        {
-                          id: "snooze:custom",
-                          label: gt`Custom…`,
-                          separatorBefore: snoozePresets.length > 0,
-                          disabled: !canOperateThreads(selectedThreads, true),
-                        },
-                      ],
+                      children: buildSnoozeMenuChildren(
+                        snoozePresets,
+                        resolveSnoozeDrillDown(menuOpenedAt, timestampFormat, messages),
+                        messages,
+                      ),
                     },
                   ]
                 : []),
@@ -3415,6 +3412,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 },
                 snoozePresets,
                 confirmsDelete: confirmThreadDelete,
+                snoozeMenu: resolveSnoozeDrillDown(new Date(), timestampFormat, messages),
               },
               messages,
             ),

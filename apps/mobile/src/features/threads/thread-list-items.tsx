@@ -40,7 +40,13 @@ import {
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
-import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  canSnooze,
+  localSnoozeDate,
+  snoozeDrillDownMenu,
+  type SnoozeMenuNode,
+  type SnoozePreset,
+} from "@t3tools/client-runtime/state/thread-settled";
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
@@ -384,6 +390,8 @@ export function ThreadRowStatus(props: {
 }
 
 /** A menu action as a table holds it: its `title` is a `msg()` message until the menu opens. */
+// The fallback dialog dispatches each choice by id, so snooze entries always carry one.
+type SnoozeMenuAction = MenuAction & { readonly id: string };
 type UnresolvedMenuAction = Omit<MenuAction, "title"> & { readonly title: string | Msg };
 
 const CARD_MENU_ACTIONS: UnresolvedMenuAction[] = [
@@ -1626,16 +1634,31 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           },
           m,
         );
-  const snoozePresetActions = useMemo(
+  // The drill-down only changes with the date, so it rebuilds daily, not with the presets' minute.
+  const snoozeMenuDay =
+    swipeActions.secondary === "snooze"
+      ? localSnoozeDate(new Date(props.snoozePresetMinute || snoozeGateNow))
+      : null;
+  const snoozeDrillDownActions = useMemo<SnoozeMenuAction[]>(() => {
+    if (snoozeMenuDay === null) return [];
+    const toAction = (node: SnoozeMenuNode): SnoozeMenuAction => ({
+      id: `snooze:${node.id}`,
+      title: node.label,
+      ...(node.children ? { subactions: node.children.map(toAction) } : {}),
+    });
+    return snoozeDrillDownMenu(new Date(`${snoozeMenuDay}T00:00:00`), undefined, m).map(toAction);
+  }, [m, snoozeMenuDay]);
+  const snoozePresetActions = useMemo<SnoozeMenuAction[]>(
     () => [
       ...snoozePresets.map((preset) => ({
         id: `snooze:${preset.id}`,
         title: preset.label,
         subtitle: preset.whenLabel,
       })),
+      ...snoozeDrillDownActions,
       { id: "snooze:custom", title: gt({ context: "custom snooze time" })`Custom…`, subtitle: "" },
     ],
-    [gt, snoozePresets],
+    [gt, snoozePresets, snoozeDrillDownActions],
   );
   const reorderMenuItems = useMemo<MenuAction[]>(
     () =>
@@ -2104,10 +2127,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         onPress: () =>
           Dialog.choose(
             title,
-            snoozePresetActions.map((item) => ({
-              text: [item.title, item.subtitle].filter(Boolean).join(" · "),
-              onPress: () => handleMenuAction({ nativeEvent: { event: item.id } }),
-            })),
+            // A flat dialog can't drill down, so it offers only the leaf choices.
+            snoozePresetActions
+              .filter((item) => !item.subactions)
+              .map((item) => ({
+                text: [item.title, item.subtitle].filter(Boolean).join(" · "),
+                onPress: () => handleMenuAction({ nativeEvent: { event: item.id } }),
+              })),
           ),
       };
     }

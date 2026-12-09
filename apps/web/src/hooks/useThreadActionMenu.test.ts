@@ -128,6 +128,7 @@ vi.mock("../components/Sidebar.snooze", () => ({
   ],
   pickSnoozePreset: (presets: ReadonlyArray<{ readonly id: string }>, id: string) =>
     presets.find((preset) => preset.id === id),
+  resolveSnoozeDrillDown: () => [],
   snoozeWakeDescription: () => "later",
 }));
 vi.mock("./useCopyToClipboard", () => ({
