@@ -46,6 +46,7 @@ jobs:
       upstream: ${{ steps.tag.outputs.upstream }}
       version: ${{ steps.tag.outputs.version }}
       build: ${{ steps.tag.outputs.build }}
+      patch_id: ${{ steps.apply.outputs.patch_id }}
     steps:
       - id: tag
         env:
@@ -89,6 +90,7 @@ jobs:
 
       # A conflict fails here, before any build, and nothing is published.
       - name: Apply the daily branch
+        id: apply
         if: steps.tag.outputs.build == 'true'
         run: |
           set -euo pipefail
@@ -99,6 +101,7 @@ jobs:
           git log --oneline "$base..fork/daily"
           git cherry-pick "$base..fork/daily"
           git diff --binary "$base" HEAD > "$RUNNER_TEMP/daily.patch"
+          echo "patch_id=$(git patch-id --stable < "$RUNNER_TEMP/daily.patch" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - if: steps.tag.outputs.build == 'true'
         uses: actions/upload-artifact@v7
@@ -396,10 +399,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.resolve.outputs.tag }}
           UPSTREAM_BUILT: ${{ needs.resolve.outputs.upstream }}
+          PATCH_ID: ${{ needs.resolve.outputs.patch_id }}
         run: |
           set -euo pipefail
           cd assets
           sha256sum t3-* > SHA256SUMS
+          # Fingerprint of the applied patches (git patch-id --stable), so a check can tell whether
+          # this release carries the current `daily` without comparing commit dates.
+          [[ -n "$PATCH_ID" ]]
+          echo "$PATCH_ID" > daily-patch-id.txt
           ls -l
           # Our line goes last: the in-app updater shows any text before upstream's highlights instead of them.
           {
