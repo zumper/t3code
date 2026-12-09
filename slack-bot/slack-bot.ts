@@ -1,26 +1,28 @@
 // Turns a Slack @mention of your own bot into T3 work. Setup: README.md next to this file.
 //
 // Slack app: Events API request URL = this workflow's hook (`t3 workflow hooks`), bot event
-// `app_mention`. Settings live in ~/.config/t3-slack-bot/config.json (mode 600):
+// `app_mention`. setup.sh writes the settings to ~/.config/t3-slack-bot/config.json (mode 600):
 //   { "botToken": "xoxb-…", "signingSecret": "…", "ownerUserId": "U…",
 //     "project": "/path/to/the/folder/agents/work/in" }
 // Optional: "model" ({ "instanceId": "claudeAgent", "model": "claude-sonnet-5-5" }; the project's
 // default otherwise) and "apiBase" (https://slack.com/api; for local testing). T3_SLACK_BOT_CONFIG
-// overrides the config path.
+// overrides the config path. The Slack admin's new-bot.sh delivers the bot token and signing
+// secret to this hook, encrypted to setup.sh's one-time key (setup-key.pem beside the config).
 //
 // Flow: 👀 on the mention → if someone other than the owner tagged the bot, ⏳ and a T3
 // question until the owner starts or declines it → an agent works in a thread titled
 // "#channel · Requestor · topic" with the whole Slack thread as context → ✅ (or ❌) → the owner
 // approves, rewrites, or skips the agent's reply before anything is posted to Slack.
-import { createHmac, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { constants, createHmac, privateDecrypt, timingSafeEqual } from "node:crypto";
+import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const { workflow, webhook, step, agent, ask, title, subject, skip, stop, WebhookRequest } = T3;
 
 const CONFIG_PATH =
   process.env.T3_SLACK_BOT_CONFIG ?? join(homedir(), ".config", "t3-slack-bot", "config.json");
+const SETUP_KEY_PATH = join(dirname(CONFIG_PATH), "setup-key.pem");
 // The relay holds deliveries for up to a day while this machine is offline.
 const MAX_AGE_SECONDS = 25 * 60 * 60;
 
@@ -51,29 +53,61 @@ const parseJson = (text: string): any => {
   }
 };
 
-const slack = (method: string, args: Record<string, unknown>) =>
+// Form-encoded, because Slack documents JSON bodies only for write methods.
+const callSlack = async (
+  base: string,
+  token: string,
+  method: string,
+  args: Record<string, string | number>,
+) => {
+  const response = await fetch(`${base}/${method}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}` },
+    body: new URLSearchParams(
+      Object.entries(args).map(([key, value]) => [key, String(value)]),
+    ),
+  });
+  return (await response.json()) as { ok: boolean; error?: string } & Record<string, any>;
+};
+
+const slack = (method: string, args: Record<string, string | number>) =>
   Effect.tryPromise({
-    try: async () => {
+    try: () => {
       const config = readConfig();
-      const base = config.apiBase ?? "https://slack.com/api";
-      const response = await fetch(`${base}/${method}`, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${config.botToken}`,
-          "content-type": "application/json; charset=utf-8",
-        },
-        body: JSON.stringify(args),
-      });
-      const body = (await response.json()) as { ok: boolean; error?: string } & Record<
-        string,
-        any
-      >;
-      return body;
+      return callSlack(config.apiBase ?? "https://slack.com/api", config.botToken, method, args);
     },
     catch: (error) => new Error(`Slack ${method} failed: ${String(error)}`),
   });
 
-const slackOk = (method: string, args: Record<string, unknown>) =>
+// Saves the secrets new-bot.sh sent, then deletes the one-time key so they can't be replaced.
+const saveSecrets = async (sealed: string) => {
+  if (!existsSync(SETUP_KEY_PATH)) return null;
+  const secrets = JSON.parse(
+    privateDecrypt(
+      { key: readFileSync(SETUP_KEY_PATH), padding: constants.RSA_PKCS1_OAEP_PADDING },
+      Buffer.from(sealed, "base64"),
+    ).toString("utf8"),
+  ) as { botToken?: unknown; signingSecret?: unknown };
+  const { botToken, signingSecret } = secrets;
+  if (typeof botToken !== "string" || !botToken.startsWith("xoxb-")) {
+    throw new Error("The bot token is missing.");
+  }
+  if (typeof signingSecret !== "string" || signingSecret === "") {
+    throw new Error("The signing secret is missing.");
+  }
+  const config = JSON.parse(readFileSync(CONFIG_PATH, "utf8")) as Partial<Config>;
+  const auth = await callSlack(config.apiBase ?? "https://slack.com/api", botToken, "auth.test", {});
+  if (!auth.ok) throw new Error(`Slack rejected the bot token: ${auth.error}`);
+  const next = `${CONFIG_PATH}.${process.pid}.tmp`;
+  writeFileSync(next, `${JSON.stringify({ ...config, botToken, signingSecret }, null, 2)}\n`, {
+    mode: 0o600,
+  });
+  renameSync(next, CONFIG_PATH);
+  unlinkSync(SETUP_KEY_PATH);
+  return { bot: String(auth.user ?? "your bot"), owner: config.ownerUserId ?? "" };
+};
+
+const slackOk = (method: string, args: Record<string, string | number>) =>
   Effect.flatMap(slack(method, args), (body) =>
     body.ok ? Effect.succeed(body) : Effect.fail(new Error(`Slack ${method}: ${body.error}`)),
   );
@@ -146,6 +180,8 @@ const Context = Schema.Struct({
 
 const Done = Schema.Struct({ reply: Schema.String });
 
+const Saved = Schema.Struct({ bot: Schema.String, owner: Schema.String });
+
 export default workflow(
   "slack-bot",
   {
@@ -168,6 +204,34 @@ export default workflow(
   },
   Effect.fn(function* (request) {
     const body = parseJson(request.body);
+    if (body?.type === "t3_slack_bot_setup") {
+      const saved = yield* step(
+        "save-secrets",
+        { returns: Schema.NullOr(Saved) },
+        Effect.tryPromise({
+          try: () => saveSecrets(String(body.secrets ?? "")),
+          catch: (error) => new Error(String(error)),
+        }),
+      );
+      if (saved === null) return yield* skip("this bot is already set up");
+      yield* title(`Slack bot @${saved.bot} is set up`);
+      yield* step(
+        "welcome",
+        { returns: Schema.Void },
+        Effect.asVoid(
+          Effect.ignore(
+            slack("chat.postMessage", {
+              channel: saved.owner,
+              text: [
+                `I'm connected to your T3. Invite me to a channel with \`/invite @${saved.bot}\`, then tag me in a thread: \`@${saved.bot} investigate this\`.`,
+                "When you tag me, an agent starts right away. When someone else does, it waits for your OK in T3. Nothing I write goes to Slack until you approve it.",
+              ].join("\n\n"),
+            }),
+          ),
+        ),
+      );
+      return { setUp: saved.bot };
+    }
     const event = body?.event;
     if (body?.type !== "event_callback" || event?.type !== "app_mention") {
       return yield* skip(`not a mention (${body?.type ?? "unreadable"})`);

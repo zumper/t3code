@@ -3,6 +3,11 @@ display_information:
   name: __NAME__'s T3 bot
   description: Tag me in a thread and __NAME__'s T3 Code picks it up.
 features:
+  app_home:
+    home_tab_enabled: false
+    # The bot DMs its owner once it's set up; people can't write back.
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: true
   bot_user:
     display_name: __HANDLE__
     always_online: true

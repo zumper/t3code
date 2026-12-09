@@ -25,31 +25,41 @@ Each person has their own bot, their own @name and their own T3. It needs a
    bash <(curl -fsSL https://raw.githubusercontent.com/zumper/t3code/fork-ci/slack-bot/setup.sh)
    ```
 
-   It asks which folder the agents work in (`~/src/zumper` by default) and adds it as a T3
-   project if needed. Then it prints a URL.
-3. Send that URL to the Slack admin. They send back a bot token and a signing secret.
-4. Run the same command with `--secrets` at the end and paste both, plus your Slack member ID
-   (your profile → **⋯** → **Copy member ID**).
-5. In each channel where you want the bot, type `/invite @<your bot>`. Slack only tells the bot
+   It asks:
+   - which folder the agents work in (`~/src/zumper` by default; it's added as a T3 project if
+     needed)
+   - your first name, and the @name people will tag your bot with (`sam-t3` by default)
+   - your Slack member ID (in Slack: your profile picture → **Profile** → **⋯** → **Copy member
+     ID**)
+
+   Then it puts a message on your clipboard.
+3. Send that message to the Slack admin. You're done. When the admin has made your bot, it DMs
+   you.
+4. In each channel where you want the bot, type `/invite @<your bot>`. Slack only tells the bot
    about mentions in channels it's in.
 
 Your settings live in `~/.config/t3-slack-bot/config.json` (readable only by you). To have agents
 use a cheaper model than the project's default, add
 `"model": { "instanceId": "claudeAgent", "model": "claude-sonnet-5-5" }`.
 
-To update the workflow, run step 2 again. Your settings are kept.
+To update the workflow, run step 2 again. Your settings are kept. To start over with a new bot,
+run it with `--new-bot` at the end.
 
 ## For the Slack admin
 
-With the teammate's first name and the URL they sent:
+Paste the command from the teammate's message into a terminal. It:
 
-```sh
-bash <(curl -fsSL https://raw.githubusercontent.com/zumper/t3code/fork-ci/slack-bot/new-bot.sh) Sam 'https://relay.t3.codes/v1/hooks/…'
-```
+1. Checks that their T3 answers, then prints the app manifest for their bot and copies it to your
+   clipboard.
+2. Waits while you create the app from the manifest (https://api.slack.com/apps → **Create New
+   App** → **From a manifest**) and install it.
+3. Asks for the bot token and signing secret, checks the token with Slack, and sends both
+   straight to the teammate's T3.
 
-It checks that their URL answers Slack's check, prints the app manifest for `@sam-t3` and copies
-it to the clipboard. Then it lists the steps: create the app from the manifest, install it, and
-send them the bot token and signing secret.
+The secrets never pass through anyone's messages. `setup.sh` made a one-time key on the
+teammate's machine and put its public half in the message. Your script encrypts the secrets with
+it, and the teammate's T3 decrypts them, saves them, and deletes the key. If their T3 is offline,
+the script says so; run the same command again later.
 
 ## Good to know
 
