@@ -175,13 +175,43 @@ function ThreadGroupsRow() {
       serverScoped
       {...searchableSetting("thread-groups")}
       settingKeys={["threadGroupsEnabled"]}
-      description={gt`In the sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate.`}
+      description={gt`In the sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate. A thread's details list the other threads in its group.`}
       control={
         <ScopedSwitch
           settingKeys={["threadGroupsEnabled"]}
           checked={settings.threadGroupsEnabled}
           onCheckedChange={(checked) => updateSettings({ threadGroupsEnabled: Boolean(checked) })}
           aria-label={gt`Thread groups`}
+        />
+      }
+    >
+      {settings.threadGroupsEnabled ? (
+        <div className="mt-2 mb-2 border-l-2 border-border/60 ps-3">
+          <SidebarThreadGroupsRow />
+        </div>
+      ) : null}
+    </SettingsRow>
+  );
+}
+
+function SidebarThreadGroupsRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("sidebar-thread-groups")}
+      devicePreference
+      className="px-0 py-2 sm:px-0"
+      description={gt`List a group's threads together under its name in the sidebar. While off, each thread lists on its own.`}
+      control={
+        <Switch
+          checked={settings.sidebarThreadGroupsEnabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ sidebarThreadGroupsEnabled: Boolean(checked) })
+          }
+          aria-label={gt`Group threads in sidebar`}
         />
       }
     />

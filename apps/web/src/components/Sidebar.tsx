@@ -503,6 +503,18 @@ function threadShellKey(thread: Pick<SidebarThreadSummary, "environmentId" | "id
   return scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 }
 
+// One copy for each thread, so rows keep their identity between renders.
+const ungroupedThreads = new WeakMap<EnvironmentThreadShell, EnvironmentThreadShell>();
+function withoutGroups(threads: readonly EnvironmentThreadShell[]) {
+  if (!threads.some((thread) => thread.group)) return threads;
+  return threads.map((thread) => {
+    if (!thread.group) return thread;
+    let copy = ungroupedThreads.get(thread);
+    if (!copy) ungroupedThreads.set(thread, (copy = { ...thread, group: null }));
+    return copy;
+  });
+}
+
 const NO_DRAGGED_ORDER: readonly string[] = [];
 function resolveDraggedSettledOrder(
   drag: { readonly activeKey: string; readonly occurredAt: string },
@@ -1239,11 +1251,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
+  const sidebarThreadGroupsEnabled = useClientSettings(
+    (settings) => settings.sidebarThreadGroupsEnabled,
+  );
   const allThreads = useQuietThreadShells(isSearchingThreads);
-  const threads =
+  const environmentThreads =
     excludedEnvironmentIds.size === 0
       ? allThreads
       : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
+  const threads = sidebarThreadGroupsEnabled
+    ? environmentThreads
+    : withoutGroups(environmentThreads);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -3052,7 +3070,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         selectedThreads[0]!.environmentId,
         messages,
       );
-      const groups = joinableGroups(selectedThreads);
+      // Rows here carry no group while the sidebar is not grouping; the thread menu still has these.
+      const groups = sidebarThreadGroupsEnabled ? joinableGroups(selectedThreads) : null;
       const clicked = await settlePromise(() =>
         api.contextMenu.show(
           // Same groups as the single-thread menu: status, edit and organize, remove.
@@ -3378,7 +3397,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   AuthOrchestrationOperateScope,
                 ),
                 canTriage: threadTriagePermitted(threadRef.environmentId),
-                ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)
+                // Rows carry no group while the sidebar is not grouping; the header menu still has these.
+                ...(sidebarThreadGroupsEnabled &&
+                readEnvironmentThreadGroupsEnabled(thread.environmentId)
                   ? { grouped: !!thread.group }
                   : {}),
                 branch: thread.branch ?? null,

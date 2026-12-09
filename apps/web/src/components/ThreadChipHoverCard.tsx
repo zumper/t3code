@@ -4,6 +4,7 @@ import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/stat
 import { Atom } from "effect/reactivity";
 import { CircleAlertIcon, GitBranchIcon } from "lucide-react";
 import { useGT } from "gt-react";
+import type { ReactNode } from "react";
 
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
 import { useQuietThreadShell, type useProject } from "~/state/entities";
@@ -28,6 +29,8 @@ export function ThreadChipHoverCard(props: {
   project: ChipProject | null;
   iconFallbacks: ReadonlyArray<ChipProject>;
   unreadable: boolean;
+  /** Rows above the project, branch and model. */
+  details?: ReactNode;
 }) {
   const gt = useGT();
   const shell = useQuietThreadShell(props.threadRef);
@@ -65,6 +68,7 @@ export function ThreadChipHoverCard(props: {
         ) : null
       }
     >
+      {props.details}
       {props.project ? (
         <div className="flex min-w-0 items-center gap-2">
           <ProjectFavicon
