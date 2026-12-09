@@ -14,6 +14,8 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
+  BROWSER_IMPORT_FAILURE_COPY,
+  type BrowserImportSource,
   DEFAULT_BROWSER_PROFILE_ID,
   INCOGNITO_BROWSER_PROFILE_ID,
   FILL_PREVIEW_VIEWPORT,
@@ -23,6 +25,7 @@ import {
   PREVIEW_ZOOM_LEVELS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type PreviewAdjustInput,
+  managedCapabilityDenial,
 } from "@t3tools/contracts";
 import {
   normalizePreviewUrl,
@@ -31,7 +34,7 @@ import {
   previewPdfAssetUrl,
   resolveSearchUrlTemplate,
 } from "@t3tools/shared/preview";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, part, plural, T, useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
@@ -79,7 +82,17 @@ import { openPreviewSession } from "./openPreviewSession";
 import { showPreviewPopup } from "./showPreviewPopup";
 import { PreviewChromeRow } from "./PreviewChromeRow";
 import { PreviewEmptyState } from "./PreviewEmptyState";
-import { PreviewMoreMenu, type PreviewMoreMenuActions } from "./PreviewMoreMenu";
+import {
+  PreviewMoreMenu,
+  type PreviewCookieImport,
+  type PreviewMoreMenuActions,
+} from "./PreviewMoreMenu";
+import {
+  cookieImportChoices,
+  importFailureReason,
+  importPolicyRefusal,
+} from "~/components/settings/browserImportWizard.logic";
+import { usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { commitBrowserViewportChange } from "~/browser/browserViewportActions";
 import { browserResponsiveViewportForToggle, useBrowserDefaults } from "~/browser/browserDefaults";
 import { BrowserDeviceToolbar } from "~/browser/BrowserDeviceToolbar";
@@ -227,6 +240,9 @@ export function PreviewView({
   const serverBrowser = useEnvironmentSupportsServerBrowser(threadRef.environmentId);
   const desktopLoadsLoopback = useDesktopLoadsLoopback(threadRef.environmentId);
   const adjust = useAtomCommand(previewEnvironment.adjust, "preview appearance or zoom");
+  const importServerCookies = useAtomCommand(previewEnvironment.importCookies, {
+    reportFailure: false,
+  });
 
   usePreviewSession(threadRef);
 
@@ -578,6 +594,90 @@ export function PreviewView({
           ...(canFindInPage ? { find: handleFind } : {}),
         }
       : null;
+
+  const [importSources, setImportSources] = useState<ReadonlyArray<BrowserImportSource> | null>(
+    null,
+  );
+  const cookieImportDenial = managedCapabilityDenial(
+    usePrimaryManagedPolicy(),
+    "browserCookieImport",
+  );
+  const importChoices = importSources === null ? null : cookieImportChoices(importSources);
+  const handleImportCookies = async (
+    choice: NonNullable<typeof importChoices>[number],
+  ): Promise<void> => {
+    if (!previewBridge || !tabId) return;
+    const bridge = previewBridge;
+    const failed = (description: string) =>
+      toastManager.add({
+        type: "error",
+        title: gt`Couldn't import cookies from ${{ browser: choice.source.name }}`,
+        description,
+      });
+    if (choice.sourceProfileDirectory === undefined) {
+      failed(BROWSER_IMPORT_FAILURE_COPY[choice.source.unavailable ?? "unknownSourceProfile"]);
+      return;
+    }
+    const source = {
+      sourceId: choice.source.id,
+      sourceProfileDirectory: choice.sourceProfileDirectory,
+    };
+    // Server tabs keep cookies in the environment's browser, which reloads the tab itself.
+    const importIntoServerTab = async () => {
+      const read = await bridge.readBrowserCookies(source);
+      const outcome = await importServerCookies({
+        environmentId: threadRef.environmentId,
+        input: { threadId: threadRef.threadId, tabId, cookies: read.cookies },
+      });
+      if (outcome._tag === "Success") return outcome.value;
+      const error = squashAtomCommandFailure(outcome);
+      failed(error instanceof Error ? error.message : gt`An error occurred.`);
+      return null;
+    };
+    try {
+      const result = serverOwnsRendering
+        ? await importIntoServerTab()
+        : await bridge.importBrowserCookies({
+            environmentId: threadRef.environmentId,
+            ...source,
+            targetProfileId: activeProfileId,
+          });
+      if (result === null) return;
+      toastManager.add({
+        type: "success",
+        title: gt`${plural(
+          { count: result.imported },
+          {
+            one: part`Imported ${{ count: result.imported }} cookie from ${{ browser: choice.label }}`,
+            other: part`Imported ${{ count: result.imported }} cookies from ${{ browser: choice.label }}`,
+          },
+        )}`,
+        description: gt`Into ${{ profile: activeProfileName }}. Reloading the page.`,
+      });
+      if (!serverOwnsRendering && runtimeTabId) void bridge.refresh(runtimeTabId);
+    } catch (cause) {
+      failed(importPolicyRefusal(cause) ?? BROWSER_IMPORT_FAILURE_COPY[importFailureReason(cause)]);
+    }
+  };
+
+  // The desktop reads the source browser; a removed profile must not regain cookies.
+  const cookieImport: PreviewCookieImport | undefined =
+    previewBridge && browserDefaults.profiles.some((profile) => profile.id === activeProfileId)
+      ? {
+          choices: importChoices,
+          ...(cookieImportDenial === undefined ? {} : { denial: cookieImportDenial }),
+          onOpen: () => {
+            void previewBridge
+              ?.listBrowserImportSources()
+              .then(setImportSources)
+              .catch(() => setImportSources((previous) => previous ?? []));
+          },
+          onImport: (key) => {
+            const choice = importChoices?.find((candidate) => candidate.key === key);
+            if (choice) void handleImportCookies(choice);
+          },
+        }
+      : undefined;
 
   const handleNativePictureInPicture = () => {
     if (!previewBridge || !runtimeTabId) return;
@@ -1059,6 +1159,7 @@ export function PreviewView({
                 ? { move: { label: moveLabel, onMove: () => void handleMoveTab() } }
                 : {})}
               profileName={activeProfileName}
+              {...(cookieImport ? { cookieImport } : {})}
               findShortcutLabel={shortcutLabelForCommand(keybindings, "preview.find", {
                 context: { previewFocus: true },
               })}
