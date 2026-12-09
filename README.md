@@ -94,6 +94,41 @@ for another review:
 - Merged and closed pull requests look as upstream. The card reads the pull request's activity
   to find verdicts; opening the pull request afterwards reuses it.
 
+### Agents can drive your own Chrome, Firefox or Safari
+
+This build carries the upstream pull request
+[pingdotgg/t3code#51701](https://github.com/pingdotgg/t3code/pull/51701), which is not merged
+upstream yet. A browser extension lets an agent work in your real browser, with your sign-ins,
+password manager and extensions, instead of the signed-out browser T3 runs for it. The agent works
+only in its own tabs or in tabs you hand it. You can watch it work, take over, and hand back.
+
+To set it up:
+
+1. **Settings → Browser → Agent access → Install extension**, then pick your browser. When T3 runs
+   on this computer (the Mac app, or `localhost`), this installs straight into `~/.t3/`. For a
+   server you reach over the network, such as a `t3` host, it shows a `curl … | sh` command
+   instead. Run that on the computer your browser runs on.
+   - **Chrome, Arc, Dia, Brave, Edge:** in `chrome://extensions`, turn on **Developer mode**,
+     click **Load unpacked**, and pick `~/.t3/browser-extension`.
+   - **Firefox, Zen:** in `about:debugging#/runtime/this-firefox`, choose **Load Temporary
+     Add-on…** and pick `~/.t3/browser-extension-firefox/manifest.json`. Firefox drops temporary
+     add-ons when it quits, so load it again after a restart.
+   - **Safari:** needs Xcode. The install builds and opens `T3 Code for Safari.app`. Then in
+     Safari, turn on **Develop → Allow Unsigned Extensions** and enable **T3 Code for Safari**
+     under **Settings → Extensions**.
+2. Pair the extension with your T3. Either open T3 Code in that browser and click **Connect**
+   in the T3 toolbar menu, or use **Copy pairing link** in **Settings → Browser** and paste it
+   under **Pair link** in the extension. **Sign in with T3 Connect** does not work yet: it needs
+   a relay change that `relay.t3.codes` hasn't deployed.
+3. Turn on **Prefer external browser** in the same settings section, or tell the agent to use
+   your browser.
+
+The full guide is
+[docs/user/external-browser.md](https://github.com/zumper/t3code/blob/daily/docs/user/external-browser.md)
+on `daily`. One extra fork patch puts the extension into the Linux `t3` archive. The pull request
+leaves it out, so without that patch, installs from a `t3` host say the extension is "not built
+yet". The release smoke test downloads the extension from the packaged server to keep it working.
+
 ### T3 Connect works when `--host` names a specific address
 
 Binding the server to one address, such as a Tailscale IP:
