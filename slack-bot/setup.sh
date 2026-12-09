@@ -134,12 +134,13 @@ say ""
 full_name="$(git config --global user.name 2>/dev/null || true)"
 [[ -n "$full_name" ]] || full_name="$(id -F 2>/dev/null || true)"
 first="$(ask "Your first name" "${full_name%% *}")"
-[[ "$first" =~ ^[A-Za-z][A-Za-z.\'-]*$ ]] || die "Use just your first name, like Sam."
+[[ "$first" =~ ^[A-Za-z][A-Za-z.\'-]{0,23}$ ]] || die "Use just your first name, like Sam."
 handle="$(ask "What people type after @ to tag your bot" \
   "$(printf '%s' "$first" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')-t3")"
 handle="${handle#@}"
-[[ "$handle" =~ ^[a-z0-9][a-z0-9_-]{1,20}$ ]] ||
-  die "Use 2 to 21 lowercase letters, digits, - or _, like sam-t3."
+# Slack allows 80 characters here; it lowercases them for the bot's username.
+[[ "$handle" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{1,79}$ ]] ||
+  die "Use letters, digits, ., - or _ (no spaces), like sam-t3 or C-T3O."
 say "Your Slack member ID: in Slack, click your profile picture → Profile → ⋯ → Copy member ID."
 member="$(ask "Paste it here" "$(jq -r '.ownerUserId // ""' "$CONFIG")")"
 [[ "$member" =~ ^[UW][A-Z0-9]+$ ]] || die "A member ID looks like U012AB3CD."

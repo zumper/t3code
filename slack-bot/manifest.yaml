@@ -1,7 +1,7 @@
 # Template for new-bot.sh, which fills in the three __PLACEHOLDERS__.
 display_information:
-  name: __NAME__'s T3 bot
-  description: Tag me in a thread and __NAME__'s T3 Code picks it up.
+  name: "__NAME__'s T3 bot"
+  description: "Tag me in a thread and __NAME__'s T3 Code picks it up."
 features:
   app_home:
     home_tab_enabled: false
@@ -9,7 +9,7 @@ features:
     messages_tab_enabled: true
     messages_tab_read_only_enabled: true
   bot_user:
-    display_name: __HANDLE__
+    display_name: "__HANDLE__"
     always_online: true
 oauth_config:
   scopes:
@@ -28,7 +28,7 @@ oauth_config:
       - chat:write
 settings:
   event_subscriptions:
-    request_url: __URL__
+    request_url: "__URL__"
     bot_events:
       - app_mention
   org_deploy_enabled: false
