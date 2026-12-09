@@ -598,6 +598,14 @@ const SETTINGS_ROWS = [
     ],
   },
   {
+    id: "sidebar-thread-groups",
+    title: msg("Group threads in sidebar"),
+    to: "/settings/labs",
+    // Shown inside the thread groups row only while it is on, so search lands on the parent.
+    targetId: "thread-groups",
+    searchTerms: [msg("beta thread groups sidebar inbox list together headings")],
+  },
+  {
     id: "boring-sidebar-multiline",
     title: msg("Two-line folder rows"),
     to: "/settings/general",

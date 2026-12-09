@@ -251,6 +251,7 @@
     "./state/captain": "./src/state/captain.ts",
     "./state/captain-moves": "./src/state/captainMoves.ts",
     "./state/thread-groups": "./src/state/threadGroups.ts",
+    "./state/thread-group-peers": "./src/state/threadGroupPeers.ts",
     "./state/thread-list": "./src/state/threadList.ts",
     "./state/thread-selection": "./src/state/threadSelection.ts",
     "./state/thread-status": "./src/state/threadStatus.ts",
