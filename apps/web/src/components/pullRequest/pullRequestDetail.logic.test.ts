@@ -36,6 +36,7 @@ import {
   threadPullRequestPanelTarget,
   visibleBody,
   latestPullRequestReviewOutcomes,
+  pullRequestReviewerEntries,
   mergePullRequestThreadComments,
   orderPullRequestComments,
   pullRequestCheckoutCommand,
@@ -169,6 +170,29 @@ describe("review verdicts", () => {
     ).toEqual([
       ["bilal", "approved"],
       ["octocat", "changes-requested"],
+    ]);
+  });
+
+  it("lists requested reviewers with their verdicts, then those the host dropped after reviewing", () => {
+    const actor = (login: string) => ({ login, name: null, avatarUrl: null });
+    const review = (id: string, login: string, reviewState: string): PullRequestComment => ({
+      ...TIMELINE_SOURCE.comments[0]!,
+      id,
+      kind: "review",
+      author: actor(login),
+      reviewState,
+      createdAt: "2026-07-01T00:00:00Z",
+    });
+
+    expect(
+      pullRequestReviewerEntries(
+        [actor("Octocat"), actor("pending-person")],
+        [review("r1", "octocat", "CHANGES_REQUESTED"), review("r2", "review-bot", "APPROVED")],
+      ).map((entry) => [entry.actor?.login, entry.outcome]),
+    ).toEqual([
+      ["Octocat", "changes-requested"],
+      ["pending-person", null],
+      ["review-bot", "approved"],
     ]);
   });
 });

@@ -74,7 +74,15 @@ const queryData = () => ({
     description: null,
     url: null,
   })),
-  capabilities: { actions: ["merge", "ready"], mergeMethods: state.mergeMethods },
+  // The row reads activity through the same mocked selector, so this doubles as its answer.
+  reviewers: [],
+  comments: [],
+  commits: [],
+  capabilities: {
+    actions: ["merge", "ready"],
+    mergeMethods: state.mergeMethods,
+    reviewers: { request: false, listCandidates: false },
+  },
   viewerPermissions: { actions: ["merge", "ready"] },
   mergeCapabilities: {
     merge: state.mergeMethods.includes("merge"),

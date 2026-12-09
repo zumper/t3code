@@ -492,6 +492,45 @@ export function resolvePullRequestViewerReview(input: {
   return own?.outcome === "approved" && !own.stale ? "approved" : "approve";
 }
 
+export interface PullRequestReviewerEntry {
+  readonly key: string;
+  readonly actor: PullRequestActor | null;
+  readonly outcome: PullRequestReviewOutcome | null;
+  readonly stale: boolean;
+}
+
+/** Requested reviewers with their latest verdict, then everyone else who left one. */
+export function pullRequestReviewerEntries(
+  reviewers: ReadonlyArray<PullRequestActor>,
+  comments: ReadonlyArray<PullRequestComment>,
+  commits: ReadonlyArray<PullRequestCommit> = [],
+): ReadonlyArray<PullRequestReviewerEntry> {
+  // Verdicts outside the visible comment window still count.
+  const outcomes = latestPullRequestReviewOutcomes(comments, commits);
+  // Host login casing varies; normalize to preserve verdicts and deduplicate reviewers.
+  const outcomeByLogin = new Map(
+    outcomes.flatMap((entry) =>
+      entry.actor ? [[entry.actor.login.toLowerCase(), entry] as const] : [],
+    ),
+  );
+  const requested = new Set(reviewers.map((actor) => actor.login.toLowerCase()));
+  // Hosts remove reviewed actors from requests; include submitted verdicts.
+  return [
+    ...reviewers.map((actor) => {
+      const verdict = outcomeByLogin.get(actor.login.toLowerCase());
+      return {
+        key: actor.login,
+        actor,
+        outcome: verdict?.outcome ?? null,
+        stale: verdict?.stale ?? false,
+      };
+    }),
+    ...outcomes
+      .filter((entry) => entry.actor === null || !requested.has(entry.actor.login.toLowerCase()))
+      .map(({ key, actor, outcome, stale }) => ({ key, actor, outcome, stale })),
+  ];
+}
+
 export interface PullRequestTimelineEvent {
   readonly id: string;
   readonly at: string;
