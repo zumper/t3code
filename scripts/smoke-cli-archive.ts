@@ -189,6 +189,23 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
     Effect.timeout(Duration.seconds(30)),
     Effect.orElseSucceed(() => false),
   );
+  const bundlesExtension = yield* fs.exists(
+    path.join(contentDir, "browser-extension/chromium/manifest.json"),
+  );
+  const extensionStatus =
+    ready && bundlesExtension
+      ? yield* httpClient
+          .execute(
+            HttpClientRequest.get(
+              `http://127.0.0.1:${String(port)}/api/preview/external/extension.zip`,
+            ),
+          )
+          .pipe(
+            Effect.map((response) => response.status),
+            Effect.timeout(Duration.seconds(5)),
+            Effect.orElseSucceed(() => 0),
+          )
+      : 200;
   yield* server.kill({ killSignal: "SIGTERM" }).pipe(Effect.ignore);
   yield* server.exitCode.pipe(Effect.timeout(Duration.seconds(10)), Effect.ignore);
   const [stdout, stderr] = yield* Fiber.join(output).pipe(
@@ -199,6 +216,12 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
     return yield* new CliArchiveSmokeError({
       step: "serving from the extracted archive",
       detail: `no 200 from / within 30s\n${stdout}${stderr}`,
+    });
+  }
+  if (extensionStatus !== 200) {
+    return yield* new CliArchiveSmokeError({
+      step: "serving the bundled browser extension",
+      detail: `extension.zip answered ${String(extensionStatus)}\n${stdout}${stderr}`,
     });
   }
   yield* Effect.log(
