@@ -567,6 +567,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta group related threads sidebar machines")],
   },
   {
+    id: "sidebar-thread-groups",
+    title: msg("Group threads in sidebar"),
+    to: "/settings/labs",
+    // Shown inside the thread groups row only while it is on, so search lands on the parent.
+    targetId: "thread-groups",
+    searchTerms: [msg("beta thread groups sidebar inbox list together headings")],
+  },
+  {
     id: "boring-sidebar-multiline",
     title: msg("Two-line folder rows"),
     to: "/settings/labs",

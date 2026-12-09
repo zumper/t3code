@@ -96,13 +96,43 @@ function ThreadGroupsRow() {
       serverScoped
       {...searchableSetting("thread-groups")}
       settingKeys={["threadGroupsEnabled"]}
-      description={gt`Keep this machine's related threads together in the sidebar, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. While off, its threads keep their groups but nothing shows them.`}
+      description={gt`Group this machine's related threads, with threads from other projects and machines. A thread's details list the other threads in its group, and its agents can read and change groups. Turn it on for each machine. While off, its threads keep their groups but nothing shows them.`}
       control={
         <ScopedSwitch
           settingKeys={["threadGroupsEnabled"]}
           checked={settings.threadGroupsEnabled}
           onCheckedChange={(checked) => updateSettings({ threadGroupsEnabled: Boolean(checked) })}
           aria-label={gt`Thread groups`}
+        />
+      }
+    >
+      {settings.threadGroupsEnabled ? (
+        <div className="mt-2 mb-2 border-l-2 border-border/60 ps-3">
+          <SidebarThreadGroupsRow />
+        </div>
+      ) : null}
+    </SettingsRow>
+  );
+}
+
+function SidebarThreadGroupsRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("sidebar-thread-groups")}
+      devicePreference
+      className="px-0 py-2 sm:px-0"
+      description={gt`List a group's threads together under its name in the sidebar. While off, each thread lists on its own.`}
+      control={
+        <Switch
+          checked={settings.sidebarThreadGroupsEnabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ sidebarThreadGroupsEnabled: Boolean(checked) })
+          }
+          aria-label={gt`Group threads in sidebar`}
         />
       }
     />
