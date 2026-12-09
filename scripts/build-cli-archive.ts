@@ -638,6 +638,15 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   yield* Effect.log(`[cli-archive] Staging ${stem}...`);
   yield* fs.copyFile(builtExecutable, path.join(contentDir, executableName));
   yield* stageWebClient(webClient, path.join(contentDir, "client"));
+  // The extension installer looks beside the executable, where the CLI's modules appear to sit.
+  const browserExtensions = path.join(serverDir, "dist/browser-extension");
+  if (yield* fs.exists(browserExtensions)) {
+    yield* fs.copy(browserExtensions, path.join(contentDir, "browser-extension"));
+  } else {
+    yield* Effect.logWarning(
+      "[cli-archive] No browser extension bundles; the archive cannot install the extension.",
+    );
+  }
   yield* fs.copy(resourceMonitorDir, path.join(contentDir, "resource-monitor"));
   yield* stageRuntimeExternals({
     repoRoot,
