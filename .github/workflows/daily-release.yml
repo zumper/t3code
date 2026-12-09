@@ -140,9 +140,11 @@ jobs:
           git apply --binary "$RUNNER_TEMP/daily-patch/daily.patch"
           sed -n -E 's/^(T3CODE_(CLERK_PUBLISHABLE_KEY|CLERK_JWT_TEMPLATE|CLERK_CLI_OAUTH_CLIENT_ID|RELAY_URL)=.*)$/\1/p' .env.example >> "$GITHUB_ENV"
 
+      # The server build waits on the browser extension's build (from the external browser
+      # control patch), which the server package does not depend on, so it is installed by name.
       - uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts... --filter=@t3tools/browser-extension...
 
       - &versions
         name: Align package versions to the release
