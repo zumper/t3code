@@ -1642,6 +1642,9 @@ describe("sidebar thread group collapse", () => {
     }
     window.localStorage.removeItem("t3code:sidebar:collapsed-groups");
     window.localStorage.setItem("t3code:sidebar:snoozed-expanded", "true");
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarThreadGroupsEnabled: true });
 
     const proj = project("t3code");
     const group = { id: "shared-group", name: "Shared Group" };
@@ -1701,6 +1704,7 @@ describe("sidebar thread group rows", () => {
     const previousSettings = getClientSettings();
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
+      sidebarThreadGroupsEnabled: true,
       sidebarRowLayout: { hidden: ["projectIcon"] },
     });
     await using _restore = {
