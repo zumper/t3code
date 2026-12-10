@@ -278,7 +278,7 @@ const Saved = Schema.Struct({ bot: Schema.String, owner: Schema.String });
 export default workflow(
   "slack-bot",
   {
-    version: 5,
+    version: 6,
     payload: WebhookRequest,
     concurrency: 3,
     asks: { "slack-request": "Slack request", "slack-reply": "Slack reply" },
@@ -503,10 +503,15 @@ export default workflow(
     ];
     const replying = [
       "## Replying in Slack",
-      `When you're done, write the reply for the Slack thread: Slack mrkdwn, for the people in the thread, at most about 150 words. Show it in your message, then ${ask("Post, Edit, Skip")}.`,
-      `- Post: pipe the reply into \`${slackCommand("post")}\` with a quoted heredoc (\`<<'SLACK'\` … \`SLACK\`). It posts in the Slack thread and turns 👀 into ✅.`,
-      "- Edit: take the owner's changes, show the new reply, and ask again.",
-      `- Skip: run \`${slackCommand("done")}\`, which marks the request done without posting.`,
+      "Post in the Slack thread only to:",
+      `- ask a question you can't go on without: pipe it into \`${slackCommand("ask")}\`, which leaves 👀;`,
+      `- say it's live, once the work is deployed and usable (what shipped and where to use it): pipe it into \`${slackCommand("post")}\`, which turns 👀 into ✅.`,
+      "Use a quoted heredoc (`<<'SLACK'` … `SLACK`). Nothing else goes to Slack: no findings, plans, progress or \"it's in review\". Tell the owner those here.",
+      `Write a post in Slack mrkdwn for the people in the thread, in a few sentences. Show it in your message, then ${ask("Post, Edit, Skip")}.`,
+      "- Post: send it with the command above.",
+      "- Edit: take the owner's changes, show the new post, and ask again.",
+      "- Skip: don't post.",
+      `When you finish without posting that it's live, run \`${slackCommand("done")}\`, which turns 👀 into ✅ without posting.`,
       `If you can't do the work, run \`${slackCommand("failed")}\` and say why.`,
       "To tag someone so Slack notifies them, write `<@ID>` with their member id; a plain @Name is only text. Write the draft you show the owner the same way, so what they approve is what gets posted.",
       ...(context.people.length > 0

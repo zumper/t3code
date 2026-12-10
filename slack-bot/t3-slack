@@ -4,6 +4,7 @@
 # the agent's first message.
 #
 #   t3-slack <channel> <thread_ts> <message_ts> post     Post stdin in the thread; 👀 becomes ✅.
+#   t3-slack <channel> <thread_ts> <message_ts> ask      Post stdin in the thread; 👀 stays.
 #   t3-slack <channel> <thread_ts> <message_ts> done     👀 becomes ✅ without posting.
 #   t3-slack <channel> <thread_ts> <message_ts> decline  ⏳ becomes 🚫.
 #   t3-slack <channel> <thread_ts> <message_ts> start    Takes ⏳ off.
@@ -17,7 +18,7 @@ die() {
   exit 1
 }
 [[ $# -eq 4 || ($# -eq 5 && "$4" == who) ]] ||
-  die "usage: t3-slack <channel> <thread_ts> <message_ts> post|done|decline|start|failed|who <name>"
+  die "usage: t3-slack <channel> <thread_ts> <message_ts> post|ask|done|decline|start|failed|who <name>"
 channel="$1" thread="$2" message="$3"
 token="$(jq -r '.botToken // ""' "$CONFIG")"
 base="$(jq -r '.apiBase // "https://slack.com/api"' "$CONFIG")"
@@ -44,12 +45,15 @@ react() { call reactions.add "channel=$channel" "timestamp=$message" "name=$1" >
 unreact() { call reactions.remove "channel=$channel" "timestamp=$message" "name=$1" >/dev/null; }
 
 case "$4" in
-  post)
+  post | ask)
     text="$(cat)"
     [[ -n "${text//[[:space:]]/}" ]] || die "Nothing to post: pass the reply on stdin."
     call chat.postMessage "channel=$channel" "thread_ts=$thread" "text=$text" >/dev/null
-    unreact eyes
-    react white_check_mark
+    # A question leaves 👀: the request isn't done until the agent posts that it's live, or runs done.
+    if [[ "$4" == post ]]; then
+      unreact eyes
+      react white_check_mark
+    fi
     echo "Posted in the Slack thread."
     # Only <@ID> notifies anyone; an @Name left in the text is plain text in Slack.
     plain="$(sed -E 's/<[^>]*>//g' <<<"$text" | grep -oE '(^|[^[:alnum:]_<])@[[:alpha:]][[:alnum:]._-]*' |
@@ -97,5 +101,5 @@ case "$4" in
     done
     [[ "$found" == 1 ]] || die "No one in Slack matches $5."
     ;;
-  *) die "Unknown action $4: use post, done, decline, start, failed or who." ;;
+  *) die "Unknown action $4: use post, ask, done, decline, start, failed or who." ;;
 esac

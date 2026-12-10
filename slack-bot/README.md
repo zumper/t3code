@@ -7,9 +7,10 @@ your T3 with the whole Slack thread as context. Everything else happens in that 
   `#channel · requester · topic`, where the requester is whoever started the Slack thread.
 - When you tag it, the agent starts right away. When someone else does, the message gets ⏳ and
   the agent first asks you **Start** or **Decline** in the thread.
-- When it's done, the agent shows its reply for Slack and asks **Post**, **Edit** or **Skip**.
-  Post puts it in the Slack thread; Edit lets you change it first. The message then gets ✅
-  (🚫 if you declined, ❌ if the agent couldn't do it).
+- The agent posts in Slack only to ask a question it's stuck on, or to say the work is live
+  (deployed and usable). It shows each post first and asks **Post**, **Edit** or **Skip**.
+  Everything else it reports to you in T3 only. When it's done, the message gets ✅ (🚫 if you
+  declined, ❌ if the agent couldn't do it); a question leaves 👀 until then.
 - Tagging the bot again in the same Slack thread sends the new messages to the same T3 thread,
   as its next turn. A new T3 thread starts only if that one was archived or deleted.
 - The agent can only post through the bot after you say so in the thread. That's an instruction
