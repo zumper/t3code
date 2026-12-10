@@ -10,6 +10,8 @@ your T3 with the whole Slack thread as context. Everything else happens in that 
 - When it's done, the agent shows its reply for Slack and asks **Post**, **Edit** or **Skip**.
   Post puts it in the Slack thread; Edit lets you change it first. The message then gets ✅
   (🚫 if you declined, ❌ if the agent couldn't do it).
+- Tagging the bot again in the same Slack thread sends the new messages to the same T3 thread,
+  as its next turn. A new T3 thread starts only if that one was archived or deleted.
 - The agent can only post through the bot after you say so in the thread. That's an instruction
   it follows, not a lock, so read what it asks before you answer.
 
