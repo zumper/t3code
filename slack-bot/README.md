@@ -41,9 +41,13 @@ Each person has their own bot, their own @name and their own T3. It needs a
    you.
 4. In each channel where you want the bot, type `/invite @<your bot>`. Slack only tells the bot
    about mentions in channels it's in.
+5. Make sure the agents' project has a default model in T3. The bot starts each thread with the
+   project's default model; if it has none, every mention gets ❌ and the thread can't start
+   (`Pass modelSelection: the project has no default model`). Or set `"model"` in the config
+   below.
 
 Your settings live in `~/.config/t3-slack-bot/config.json` (readable only by you). To have agents
-use a cheaper model than the project's default, add
+use another model than the project's default, for example a cheaper one, add
 `"model": { "instanceId": "claudeAgent", "model": "claude-sonnet-5-5" }`.
 
 To update the workflow, run step 2 again. Your settings are kept. To start over with a new bot,
@@ -70,6 +74,6 @@ the script says so; run the same command again later.
 - Mentions that arrive while your machine is asleep wait up to 24 hours.
 - If you stop or archive a thread before the agent finishes, its ⏳ or 👀 stays on the Slack
   message.
-- If the thread can't start, for example because T3 can't find the project, the message gets ❌.
-  Tag the bot again to retry.
+- If the thread can't start, for example because T3 can't find the project or the project has no
+  default model (step 5), the message gets ❌. Tag the bot again to retry.
 - You can keep talking to the agent in the thread after it posts, like any other thread.
