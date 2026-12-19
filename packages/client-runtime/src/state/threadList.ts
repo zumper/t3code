@@ -22,6 +22,7 @@ import {
   sortActiveThreadsByOrderKey,
   sortPinnedThreadsByOrderKey,
   sortSettledThreads,
+  sortThreadsByActivity,
   type SettledThreadTimestampInput,
 } from "./threadSort.ts";
 
@@ -259,7 +260,8 @@ export function partitionThreadList<T extends PartitionableThread>(
           : sortActiveThreadsByOrderKey(active, undefined, visibleThreads),
         true,
       );
-  const workingThreads = adjacentGroupMembers(sortWorkingThreadsBySend(working), true);
+  // Newest activity first, so the order agrees with each row's Working/Waiting time.
+  const workingThreads = adjacentGroupMembers(sortThreadsByActivity(working), true);
   const snoozedByWake = sortSnoozedThreads(snoozed);
   const snoozedThreads = adjacentGroupMembers(snoozedByWake, true);
   // Settled stays in settled order: the shelf pages by thread, then gathers each page's groups.
@@ -415,14 +417,15 @@ export interface ThreadListSearchOptions<T> {
 }
 
 /**
- * Thread list search results: title, branch, project, environment, and pull
- * request matches ranked as the command palette ranks them, then threads listed
- * only because their messages match, in `contentMatchKeys` order.
+ * Thread list search results, newest activity first: threads whose title, branch, project,
+ * environment, or pull request matches, and threads listed only for their messages
+ * (`contentMatchKeys`), which `contentMatches` also returns.
  */
 export function searchThreadList<
   T extends ThreadSearchShell & {
     readonly environmentId: EnvironmentId;
     readonly id: ThreadId;
+    readonly latestRun?: EnvironmentThreadShell["latestRun"] | undefined;
   },
 >(
   threads: readonly T[],
@@ -431,9 +434,9 @@ export function searchThreadList<
   // oxlint-disable-next-line effecttsgo/global-date -- Search recency uses wall-clock time outside an Effect runtime.
   now = Date.now(),
   searchOptions?: ThreadListSearchOptions<T>,
-): { readonly titleMatches: T[]; readonly contentMatches: T[] } {
+): { readonly results: T[]; readonly contentMatches: T[] } {
   const normalizedQuery = foldSearchQuery(query);
-  if (normalizedQuery.length === 0) return { titleMatches: [], contentMatches: [] };
+  if (normalizedQuery.length === 0) return { results: [], contentMatches: [] };
   const rankedTitles = rankSearchItems(threads, (thread, options) =>
     scoreThreadSearch(
       normalizedQuery,
@@ -449,13 +452,14 @@ export function searchThreadList<
       },
     ),
   ).map(({ item }) => item);
-  // Apply any title cap before excluding title matches from contentMatches so overflow message hits stay reachable.
+  // The cap keeps the newest title matches, and applies before excluding them from contentMatches
+  // so overflow message hits stay reachable.
+  const recentTitles = sortThreadsByActivity(rankedTitles);
   const titleMatches =
     searchOptions?.titleLimit === undefined
-      ? rankedTitles
-      : rankedTitles.slice(0, searchOptions.titleLimit);
+      ? recentTitles
+      : recentTitles.slice(0, searchOptions.titleLimit);
   const listed = new Set(titleMatches);
-  // In the order the server ranked their messages, as the palette lists them.
   const threadByKey = new Map(
     threads.map((thread) => [
       threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
@@ -466,7 +470,7 @@ export function searchThreadList<
     const thread = threadByKey.get(key);
     return thread && !listed.has(thread) ? [thread] : [];
   });
-  return { titleMatches, contentMatches };
+  return { results: sortThreadsByActivity([...titleMatches, ...contentMatches]), contentMatches };
 }
 
 /** The thread list's older-settled scope per environment: its scoped projects, or every project. */

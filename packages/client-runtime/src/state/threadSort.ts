@@ -37,9 +37,11 @@ function maxTimestampMs(current: number, iso: string | null | undefined): number
   return parsed !== null && parsed > current ? parsed : current;
 }
 
-function resolveThreadActivityTimestampMs(
-  thread: Pick<EnvironmentThreadShell, "latestUserMessageAt" | "latestRun" | "updatedAt">,
-): number {
+type ThreadActivityInput = Pick<EnvironmentThreadShell, "latestUserMessageAt" | "updatedAt"> & {
+  readonly latestRun?: EnvironmentThreadShell["latestRun"] | undefined;
+};
+
+function resolveThreadActivityTimestampMs(thread: ThreadActivityInput): number {
   let latestMs = maxTimestampMs(Number.NEGATIVE_INFINITY, thread.latestUserMessageAt);
   const run = thread.latestRun;
   if (run != null) {
@@ -77,6 +79,14 @@ export function resolveThreadActivityTimestamp(
   }
   if (latest !== null) return latest;
   return toSortableTimestamp(thread.updatedAt) === null ? null : thread.updatedAt;
+}
+
+/** Newest activity first, the order the rows' own times read in. Stable for equal times. */
+export function sortThreadsByActivity<T extends ThreadActivityInput>(threads: readonly T[]): T[] {
+  const activityMs = new Map(
+    threads.map((thread) => [thread, resolveThreadActivityTimestampMs(thread)]),
+  );
+  return [...threads].sort((left, right) => activityMs.get(right)! - activityMs.get(left)!);
 }
 
 export function sortSettledThreads<T extends SettledThreadTimestampInput & { readonly id: string }>(

@@ -166,9 +166,9 @@ describe("searchThreadList", () => {
       ids.map((id) => threadSearchMatchKey({ environmentId: envA, threadId: ThreadId.make(id) })),
     );
 
-  it("ranks word matches by recent use, then lists message matches once", () => {
+  it("lists title and message matches together, newest activity first, each once", () => {
     expect(searchThreadList(threads, "work", contentKeys("thread-1", "thread-2"), now)).toEqual({
-      titleMatches: [threads[0], threads[2], threads[3]],
+      results: [threads[3], threads[1], threads[0], threads[2]],
       contentMatches: [threads[1]],
     });
   });
@@ -185,15 +185,15 @@ describe("searchThreadList", () => {
       projectTitleOf: () => "t3code",
       environmentLabelOf: (thread) => (thread.environmentId === envB ? "BeeBox" : "MacBook"),
     });
-    expect(result.titleMatches.map((thread) => thread.id)).toEqual(["thread-remote"]);
+    expect(result.results.map((thread) => thread.id)).toEqual(["thread-remote"]);
   });
 
-  it("keeps message matches visible when titleLimit trims overflow title matches", () => {
-    const result = searchThreadList(threads, "work", contentKeys("thread-4", "thread-2"), now, {
+  it("keeps the newest title matches under titleLimit and message matches past it", () => {
+    const result = searchThreadList(threads, "work", contentKeys("thread-3", "thread-2"), now, {
       titleLimit: 1,
     });
-    expect(result.titleMatches.map((thread) => thread.id)).toEqual(["thread-1"]);
-    expect(result.contentMatches.map((thread) => thread.id)).toEqual(["thread-4", "thread-2"]);
+    expect(result.results.map((thread) => thread.id)).toEqual(["thread-4", "thread-2", "thread-3"]);
+    expect(result.contentMatches.map((thread) => thread.id)).toEqual(["thread-3", "thread-2"]);
   });
 });
 
