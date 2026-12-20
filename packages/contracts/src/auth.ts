@@ -43,6 +43,8 @@ export const AuthFilesystemReadScope = "filesystem:read" as const;
 export const AuthFilesystemWriteScope = "filesystem:write" as const;
 /** Retained for decoding existing credentials; grants no current RPC access. */
 const AuthReviewWriteScope = "review:write" as const;
+/** Retained for decoding credentials an earlier fork build issued; grants nothing. */
+const AuthBrowserHostServeScope = "browser-host:serve" as const;
 export const AuthAccessReadScope = "access:read" as const;
 export const AuthAccessWriteScope = "access:write" as const;
 export const AuthRelayReadScope = "relay:read" as const;
@@ -61,6 +63,7 @@ export const AuthEnvironmentScope = Schema.Literals([
   AuthFilesystemReadScope,
   AuthFilesystemWriteScope,
   AuthReviewWriteScope,
+  AuthBrowserHostServeScope,
   AuthSourceControlWriteScope,
   AuthAccessReadScope,
   AuthAccessWriteScope,
@@ -73,7 +76,9 @@ export const AuthEnvironmentScopes = Schema.Array(AuthEnvironmentScope);
 export type AuthEnvironmentScopes = typeof AuthEnvironmentScopes.Type;
 
 export const AuthGrantScope = Schema.Literals(
-  AuthEnvironmentScope.literals.filter((scope) => scope !== AuthReviewWriteScope),
+  AuthEnvironmentScope.literals.filter(
+    (scope) => scope !== AuthReviewWriteScope && scope !== AuthBrowserHostServeScope,
+  ),
 );
 export type AuthGrantScope = typeof AuthGrantScope.Type;
 export const AuthGrantScopes = Schema.Array(AuthGrantScope);
@@ -109,6 +114,7 @@ const legacyParents: Partial<Record<AuthEnvironmentScope, AuthEnvironmentScope>>
   [AuthPreviewOperateScope]: AuthOrchestrationOperateScope,
   [AuthSourceControlWriteScope]: AuthOrchestrationOperateScope,
   [AuthFilesystemWriteScope]: AuthOrchestrationOperateScope,
+  [AuthBrowserHostServeScope]: AuthOrchestrationOperateScope,
   [AuthTerminalReadScope]: AuthTerminalOperateScope,
 };
 
