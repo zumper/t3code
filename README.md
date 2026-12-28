@@ -13,12 +13,28 @@ The snooze menu on a sidebar row, and **Snooze** in a thread's menu, gain two su
 your presets:
 
 - **In → Hours → 1 to 24 hours**, or **In → Days → 1 to 14 days**
-- **Next week → Monday to Friday → any hour**, for example *Next week → Wednesday, Nov 18 → 2:00 PM*
+- **Another day → any of the next 10 days → any hour**, for example *Another day → Wednesday, Nov 18 → 2:00 PM*
 
-A next-week choice remembers the exact time the menu showed, so picking it just after midnight
-still snoozes to the day you saw. **Custom…** stays at the bottom.
+An **Another day** choice remembers the exact time the menu showed, so picking it just after
+midnight still snoozes to the day you saw. **Custom…** stays at the bottom.
 
-![Snooze menu open at Next week → Wednesday, Nov 18, listing every hour of the day](docs/snooze-menu.png)
+![Snooze menu open at Wednesday, Nov 18, listing every hour of the day](docs/snooze-menu.png)
+
+The picture is from an earlier build, where **Another day** was called **Next week**.
+
+### Change a snooze without waking the thread
+
+Upstream, a snoozed thread only offers **Wake**, so picking a new time means waking it first. Here
+you can change the time while it stays snoozed:
+
+- **Web and desktop:** hover a snoozed row and click the clock next to Wake, or choose **Change
+  snooze** in the thread's menu or the command palette.
+- **Mobile:** long-press or swipe a snoozed row, or open the menu on the thread's title. The iOS and
+  Android apps from the app stores are upstream's, so this needs a mobile app built from `daily`.
+
+If the thread is open, it stays open. **Undo** puts the earlier wake time back.
+
+![Change snooze open in a snoozed thread's menu, below Wake, listing the snooze choices](docs/change-snooze.png)
 
 ### Import cookies from a browser tab's menu (desktop)
 
